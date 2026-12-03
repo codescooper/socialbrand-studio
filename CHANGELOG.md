@@ -2,6 +2,17 @@
 
 Format inspiré de Keep a Changelog. Le projet suit le versionnage sémantique.
 
+## [Unreleased]
+
+### Added
+
+- Lot 6A — socle cloud multi-clients : tables `clients`, `brands`, `brand_kits`, `client_access`, `workspace_invitations` et `activity_log`, toutes protégées par RLS.
+- Accès par client : propriétaires et administrateurs voient tous les clients, éditeurs et lecteurs seulement ceux qui leur sont affectés.
+- Brand Kits cloud versionnés (contrôle de version optimiste) et bucket privé `brand-assets` pour les logos.
+- Invitations internes par jeton à usage unique (empreinte SHA-256 seule conservée, expiration à 7 jours, e-mail vérifié).
+- RPC de gestion des membres et des accès, journal d'activité réservé aux administrateurs.
+- Tests SQL d'isolation `supabase/tests/multi_clients.sql`.
+
 ## [0.4.0] - 2026-07-15
 
 ### Added

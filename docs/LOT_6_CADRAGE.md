@@ -23,23 +23,23 @@ Espace (agence, existant)
          └─ Brand Kit (synchronisé dans le cloud)
 ```
 
-| Élément | Changement |
-| --- | --- |
-| `clients` | nouvelle table : nom, statut (actif/archivé), espace parent |
-| `brands` | nouvelle table : nom, client parent |
-| `brand_kits` | nouvelle table : contenu JSON du Brand Kit + version ; remplace progressivement `brand_kit_links` |
-| Logos | bucket Storage privé, chemin `espace/client/…`, mêmes règles d'accès |
-| `client_access` | nouvelle table : quel membre accède à quel client |
-| `invitations` | nouvelle table : e-mail, rôle, client(s) visés, expiration, jeton haché |
-| `activity_log` | journal des actions importantes (invitation, changement de droits, suppression, synchronisation) |
+| Élément         | Changement                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `clients`       | nouvelle table : nom, statut (actif/archivé), espace parent                                       |
+| `brands`        | nouvelle table : nom, client parent                                                               |
+| `brand_kits`    | nouvelle table : contenu JSON du Brand Kit + version ; remplace progressivement `brand_kit_links` |
+| Logos           | bucket Storage privé, chemin `espace/client/…`, mêmes règles d'accès                              |
+| `client_access` | nouvelle table : quel membre accède à quel client                                                 |
+| `invitations`   | nouvelle table : e-mail, rôle, client(s) visés, expiration, jeton haché                           |
+| `activity_log`  | journal des actions importantes (invitation, changement de droits, suppression, synchronisation)  |
 
 ## Droits proposés
 
-| Rôle | Voit | Peut |
-| --- | --- | --- |
-| Propriétaire / Admin | tous les clients | gérer membres, invitations, clients, tout créer |
-| Éditeur | ses clients affectés | créer et modifier marques, Brand Kits, visuels |
-| Lecteur | ses clients affectés | consulter et exporter |
+| Rôle                 | Voit                 | Peut                                            |
+| -------------------- | -------------------- | ----------------------------------------------- |
+| Propriétaire / Admin | tous les clients     | gérer membres, invitations, clients, tout créer |
+| Éditeur              | ses clients affectés | créer et modifier marques, Brand Kits, visuels  |
+| Lecteur              | ses clients affectés | consulter et exporter                           |
 
 Le rôle « validateur client » (personne côté client qui approuve) est préparé dans le modèle mais livré au Lot 8.
 

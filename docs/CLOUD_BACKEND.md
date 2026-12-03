@@ -66,10 +66,52 @@ Créer trois projets Supabase séparés : développement, préproduction et prod
 
 ## Validation du déploiement
 
-- `npm run cloud:check` contrôle les neuf tables, leur RLS et l’absence de secrets serveur dans le frontend.
+- `npm run cloud:check` contrôle les quinze tables, leur RLS, le caractère privé du bucket `brand-assets` et l’absence de secrets serveur dans le frontend.
 - Une requête CORS `OPTIONS` depuis une origine autorisée doit répondre en 204 sans corps ; une origine inconnue doit être refusée en 403.
 - Les RPC `create_business_workspace` et `link_brand_kit` sont volontairement exécutables par `authenticated`. Elles valident `auth.uid()` et les rôles, utilisent un `search_path` vide et ne sont pas accordées à `anon` ou `public`.
 - Le test d’acceptation final utilise une adresse e-mail réelle : lien magique, création d’un espace, puis liaison d’un Brand Kit.
+
+## Lot 6A — Portefeuille multi-clients
+
+Migration `20261203120000_multi_client_portfolio.sql` (non appliquée sur un projet distant tant qu'elle n'a pas été validée).
+
+### Modèle
+
+`Espace (business_workspaces) › Client (clients) › Marque (brands) › Brand Kit (brand_kits)`. Chaque table enfant porte `workspace_id` et `client_id` ; des clés étrangères composites empêchent de rattacher une marque ou un Brand Kit à un client d'un autre espace. Un déclencheur interdit ensuite de déplacer une ligne vers un autre espace, client ou marque.
+
+- `brand_kits.content` : JSON du Brand Kit (256 Ko maximum), `version` incrémentée à chaque modification. Le frontend met à jour avec `where id = … and version = …` : zéro ligne modifiée signale un conflit à présenter à l'utilisateur.
+- `brand_kits.logo_path` : chemin dans le bucket privé `brand-assets`, au format `<workspace_id>/<client_id>/<fichier>` (PNG, JPEG ou WebP, 2 Mo maximum).
+- `client_access` : affectation d'un membre éditeur ou lecteur à un client. Supprimée automatiquement quand le membre quitte l'espace.
+- `workspace_invitations` : invitations internes. Seule l'empreinte SHA-256 du jeton est stockée et elle n'est lisible par aucun rôle navigateur.
+- `activity_log` : journal des invitations, changements de rôle, accès et suppressions, lisible par les propriétaires et administrateurs uniquement.
+
+### Droits
+
+| Rôle              | Clients visibles | Clients                    | Marques et Brand Kits                             | Membres et invitations               |
+| ----------------- | ---------------- | -------------------------- | ------------------------------------------------- | ------------------------------------ |
+| `owner` / `admin` | tous             | créer, modifier, supprimer | tout                                              | inviter, changer les rôles, affecter |
+| `editor`          | affectés         | lecture                    | créer, modifier (suppression réservée aux admins) | —                                    |
+| `viewer`          | affectés         | lecture                    | lecture                                           | —                                    |
+
+Seul le propriétaire peut nommer ou retirer un administrateur ; le rôle `owner` n'est jamais modifiable par ces fonctions.
+
+### RPC
+
+`create_workspace_invitation` (retourne le jeton une seule fois, valable 7 jours), `accept_workspace_invitation` (l'e-mail du compte doit correspondre), `revoke_workspace_invitation`, `grant_client_access`, `revoke_client_access`, `set_workspace_member_role`, `remove_workspace_member`. Toutes vérifient `auth.uid()` et le rôle, utilisent un `search_path` vide et ne sont pas accordées à `anon`.
+
+L'envoi de l'e-mail d'invitation, l'interface et la synchronisation des Brand Kits locaux arrivent dans les lots 6B et 6C. `brand_kit_links` est conservée pour compatibilité.
+
+### Tests SQL
+
+`supabase/tests/multi_clients.sql` vérifie notamment qu'un éditeur affecté au client A1 ne voit ni ne modifie rien du client A2, qu'un autre espace ne voit rien, que le lecteur ne peut rien écrire, que les invitations sont à usage unique et liées à l'e-mail, et que les logos respectent le même cloisonnement. Exécution locale :
+
+```bash
+npx supabase start
+npx supabase db reset
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql -f supabase/tests/multi_clients.sql
+```
+
+Le script se termine par `multi_clients: OK` et annule toutes ses écritures.
 
 ## Limites du Lot 5B
 

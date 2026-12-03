@@ -1,10 +1,10 @@
 # SocialBrand Studio
 
-**Dernière MAJ : 2026-11-13**
+**Dernière MAJ : 2026-12-03**
 
 ## 🎯 Phase
 
-PWA 0.4.0 et lot 5B fusionnés ; cadrage du prochain socle multi-clients avant le calendrier éditorial et les connecteurs sociaux.
+Lot 6 « multi-clients » cadré et validé le 3 décembre 2026 ; PR 6A (socle cloud) en revue, migration non appliquée.
 
 ## ✅ Fait
 
@@ -15,10 +15,14 @@ PWA 0.4.0 et lot 5B fusionnés ; cadrage du prochain socle multi-clients avant l
 - [x] Connexion avant le tableau de bord, onboarding de l'espace et du premier Brand Kit, avec mode local explicite.
 - [x] PWA GitHub Pages accessible en HTTP 200 au contrôle du 13 novembre 2026.
 - [x] Mémoire et procédure de reprise créées dans `docs/transmission/2026-11-13/`.
+- [x] Cadrage du Lot 6 validé : `docs/LOT_6_CADRAGE.md`.
+- [x] Lot 6A écrit : 6 tables avec RLS, invitations, accès par client, bucket privé des logos, tests SQL d'isolation réussis sur une base Supabase locale.
 
 ## 🚧 À faire après cadrage
 
-- [ ] Portefeuille multi-clients, invitations, permissions et synchronisation cloud des Brand Kits.
+- [ ] Appliquer la migration 6A sur Supabase (feu vert requis).
+- [ ] Lot 6B : sélecteur Client › Marque et rattachement des données locales.
+- [ ] Lot 6C : membres, envoi des invitations, synchronisation des Brand Kits et journal dans l'interface.
 - [ ] Studio éditorial, calendrier, validation client et médiathèque.
 - [ ] OAuth, programmation/publication, métriques et rapports réels.
 
@@ -26,10 +30,11 @@ PWA 0.4.0 et lot 5B fusionnés ; cadrage du prochain socle multi-clients avant l
 
 - Aucun connecteur social réel n'est livré ; `UnavailableSocialConnector` refuse explicitement les opérations.
 - Les types de brouillon et de publication existent, mais ne sont reliés à aucune interface ou persistance.
-- Le test complet historique du 18 juillet rapportait 73 tests réussis. Le 13 novembre, les contrôles version/PWA/cloud ont réussi, puis le run s'est arrêté car les dépendances locales étaient absentes ; `npm ci` n'a pas terminé et a été interrompu.
+- Dépendances réinstallées le 3 décembre 2026 (`npm ci`).
+- Les titres utilisent la police Manrope, jamais chargée et sans police de secours : affichage en Times sous Windows.
 - Le test manuel actuel du lien magique, l'état distant Supabase et l'isolation multi-utilisateur n'ont pas été revalidés pendant la transmission.
 - La couverture historique est d'environ 39 % et le bundle principal dépassait 500 kB après minification.
 
 ## ⏭️ Prochaine action
 
-Cadrer puis faire valider le Lot 6 « gestion multi-clients » — modèle Client/Marque/Espace, sélecteur actif, invitations et droits — avant toute implémentation du calendrier ou des connecteurs sociaux.
+Relire et fusionner la PR 6A, puis appliquer la migration sur Supabase avec feu vert explicite avant d'attaquer le Lot 6B.
