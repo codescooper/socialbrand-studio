@@ -6,7 +6,7 @@ date: 2026-11-13
 
 # Reprendre SocialBrand Studio sans IA
 
-[Retour à la mémoire](<README.md>)
+[Retour à la mémoire](README.md)
 
 ## 1. Récupérer le code
 
@@ -125,16 +125,16 @@ La publication Web ne demande aucun certificat de signature Windows.
 
 ## 7. Diagnostiquer les problèmes courants
 
-| Symptôme | Vérification |
-|---|---|
-| `tsc` non reconnu | `node_modules` absent ou incomplet ; terminer `npm ci` |
-| Application locale inaccessible après fermeture du terminal | le serveur Vite s'est arrêté ; utiliser la PWA publiée ou relancer `npm run dev` |
-| Données absentes | même navigateur, même profil et même domaine ? Restaurer la sauvegarde si nécessaire |
-| Bouton Installer absent | HTTPS, service worker chargé, application pas déjà installée |
-| Image/export incorrect | reprendre le même projet, vérifier ratio, zoom, positions et comparer au fichier exporté |
-| Connexion sociale impossible | normal dans 0.4.0 : aucun connecteur API réel n'est livré |
-| Lien magique non reçu | vérifier projet Supabase, URL de redirection, SMTP/quota et dossier spam |
-| Accès cloud refusé | vérifier l'adhésion et le rôle ; ne jamais contourner RLS avec une clé frontend privilégiée |
+| Symptôme                                                    | Vérification                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `tsc` non reconnu                                           | `node_modules` absent ou incomplet ; terminer `npm ci`                                      |
+| Application locale inaccessible après fermeture du terminal | le serveur Vite s'est arrêté ; utiliser la PWA publiée ou relancer `npm run dev`            |
+| Données absentes                                            | même navigateur, même profil et même domaine ? Restaurer la sauvegarde si nécessaire        |
+| Bouton Installer absent                                     | HTTPS, service worker chargé, application pas déjà installée                                |
+| Image/export incorrect                                      | reprendre le même projet, vérifier ratio, zoom, positions et comparer au fichier exporté    |
+| Connexion sociale impossible                                | normal dans 0.4.0 : aucun connecteur API réel n'est livré                                   |
+| Lien magique non reçu                                       | vérifier projet Supabase, URL de redirection, SMTP/quota et dossier spam                    |
+| Accès cloud refusé                                          | vérifier l'adhésion et le rôle ; ne jamais contourner RLS avec une clé frontend privilégiée |
 
 ## 8. Avant de développer le Lot 6
 

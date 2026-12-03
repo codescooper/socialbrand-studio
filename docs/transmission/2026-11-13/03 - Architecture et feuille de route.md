@@ -7,7 +7,7 @@ preuve-principale: code-lu-ce-jour
 
 # Architecture et feuille de route
 
-[Retour à la mémoire](<README.md>)
+[Retour à la mémoire](README.md)
 
 ## Fonctionnement actuel
 

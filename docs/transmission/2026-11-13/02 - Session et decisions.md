@@ -6,7 +6,7 @@ date: 2026-11-13
 
 # Session, demandes et décisions
 
-[Retour à la mémoire](<README.md>)
+[Retour à la mémoire](README.md)
 
 ## Évolution du besoin
 
@@ -68,16 +68,16 @@ Les connecteurs non réalisés échouent explicitement. Le tableau n'affiche pas
 
 ## Essais ratés et enseignements
 
-| Situation | Résultat | Cause ou diagnostic | Décision |
-|---|---|---|---|
-| Première exportation de l'image LightShop | Texte disproportionné et export différent de l'aperçu | Deux contextes de taille mal alignés | Unifier les calculs du rendu et donner les contrôles à l'utilisateur |
-| Navigation initiale | Certaines entrées ne changeaient pas d'écran | États et écrans encore incomplets | Raccorder la navigation et retirer les fonctions fictives |
-| Lancement local attaché à une session Codex | L'application disparaissait quand le serveur de développement s'arrêtait | Vite n'est pas un service permanent | Ne pas confondre serveur de développement et application installée ; privilégier PWA publiée/preview |
-| Script Windows persistant ajouté à SocialBrand | Changement réalisé dans le mauvais contexte | La demande concernait un autre projet | Commit `a4e7a2d` annulé par `50d0d54` ; scripts supprimés |
-| Commandes Supabase avec `--profile` | Erreur `Unsupported Config Type ""` | Profil CLI incompatible/mal interprété dans ce contexte | Utiliser le profil réellement créé ou les variables standard, et vérifier chaque commande avec `--help` |
-| Conversion PowerShell du mot de passe | `SecureStringToBSTR` a reçu une valeur nulle | `$securePassword` n'avait pas été initialisé | Toujours créer la `SecureString` avant conversion et nettoyer les variables après usage |
-| `supabase db push` | Migration appliquée puis avertissement pg-delta sur un certificat temporaire absent | Échec du cache de catalogue après application | Distinguer l'avertissement post-application du résultat de migration ; vérifier la liste distante et le schéma |
-| Installation `npm ci` du 13 novembre | Aucun achèvement après plus de cinq minutes | Cause exacte non déterminée ; processus actif mais plus d'écriture utile | Interruption documentée ; ne pas annoncer une validation complète actuelle |
+| Situation                                      | Résultat                                                                            | Cause ou diagnostic                                                      | Décision                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Première exportation de l'image LightShop      | Texte disproportionné et export différent de l'aperçu                               | Deux contextes de taille mal alignés                                     | Unifier les calculs du rendu et donner les contrôles à l'utilisateur                                           |
+| Navigation initiale                            | Certaines entrées ne changeaient pas d'écran                                        | États et écrans encore incomplets                                        | Raccorder la navigation et retirer les fonctions fictives                                                      |
+| Lancement local attaché à une session Codex    | L'application disparaissait quand le serveur de développement s'arrêtait            | Vite n'est pas un service permanent                                      | Ne pas confondre serveur de développement et application installée ; privilégier PWA publiée/preview           |
+| Script Windows persistant ajouté à SocialBrand | Changement réalisé dans le mauvais contexte                                         | La demande concernait un autre projet                                    | Commit `a4e7a2d` annulé par `50d0d54` ; scripts supprimés                                                      |
+| Commandes Supabase avec `--profile`            | Erreur `Unsupported Config Type ""`                                                 | Profil CLI incompatible/mal interprété dans ce contexte                  | Utiliser le profil réellement créé ou les variables standard, et vérifier chaque commande avec `--help`        |
+| Conversion PowerShell du mot de passe          | `SecureStringToBSTR` a reçu une valeur nulle                                        | `$securePassword` n'avait pas été initialisé                             | Toujours créer la `SecureString` avant conversion et nettoyer les variables après usage                        |
+| `supabase db push`                             | Migration appliquée puis avertissement pg-delta sur un certificat temporaire absent | Échec du cache de catalogue après application                            | Distinguer l'avertissement post-application du résultat de migration ; vérifier la liste distante et le schéma |
+| Installation `npm ci` du 13 novembre           | Aucun achèvement après plus de cinq minutes                                         | Cause exacte non déterminée ; processus actif mais plus d'écriture utile | Interruption documentée ; ne pas annoncer une validation complète actuelle                                     |
 
 ## Détours explicitement annulés
 

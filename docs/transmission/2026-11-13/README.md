@@ -39,14 +39,14 @@ Ce choix évite de construire des contenus, validations et publications sans rat
 
 ## Emplacements
 
-| Élément | Emplacement |
-|---|---|
-| Sources | `C:\Users\BEJ technologie\Documents\AWEMA - SBS (Social Brand Studio)` |
-| Mémoire canonique | `docs/transmission/2026-11-13/` dans le dépôt |
-| Dépôt GitHub | `https://github.com/codescooper/socialbrand-studio` |
-| PWA publiée | `https://codescooper.github.io/socialbrand-studio/` |
-| Version Desktop archivée | branche `codex/archive-desktop-v0.1.0` |
-| Copie Obsidian | `MonCoffre/AwemA-Dev/Projets/SocialBrand Studio/Sessions/2026-11-13/` |
+| Élément                  | Emplacement                                                            |
+| ------------------------ | ---------------------------------------------------------------------- |
+| Sources                  | `C:\Users\BEJ technologie\Documents\AWEMA - SBS (Social Brand Studio)` |
+| Mémoire canonique        | `docs/transmission/2026-11-13/` dans le dépôt                          |
+| Dépôt GitHub             | `https://github.com/codescooper/socialbrand-studio`                    |
+| PWA publiée              | `https://codescooper.github.io/socialbrand-studio/`                    |
+| Version Desktop archivée | branche `codex/archive-desktop-v0.1.0`                                 |
+| Copie Obsidian           | `MonCoffre/AwemA-Dev/Projets/SocialBrand Studio/Sessions/2026-11-13/`  |
 
 ## Projets à ne pas confondre
 

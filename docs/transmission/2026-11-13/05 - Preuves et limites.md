@@ -7,7 +7,7 @@ timezone: Europe/Paris
 
 # Preuves et limites
 
-[Retour à la mémoire](<README.md>)
+[Retour à la mémoire](README.md)
 
 ## Légende
 
@@ -19,27 +19,27 @@ timezone: Europe/Paris
 
 ## Registre du 13 novembre 2026
 
-| Sujet | Qualification | Preuve ou limite |
-|---|---|---|
-| Version 0.4.0 | Code lu aujourd'hui | `package.json`, manifeste et constantes contrôlées par `version:check` |
-| Brand Kits, éditeur, lots, projets et sauvegardes | Code lu aujourd'hui | `src/App.tsx`, services de rendu, Dexie, pages bibliothèque et batch |
-| Connexion avant tableau de bord et onboarding obligatoire | Code lu aujourd'hui | `src/features/cloud/AppAccessGate.tsx` |
-| Mode local limité à la session | Code lu aujourd'hui | clé `sessionStorage` dans `AppAccessGate` |
-| Neuf tables Supabase avec RLS | Code lu aujourd'hui + commande exécutée | migration et succès de `npm run cloud:check` avant l'étape de typage |
-| Connecteurs sociaux indisponibles | Code lu aujourd'hui | `UnavailableSocialConnector` rejette toutes les opérations |
-| Brouillons/publications non branchés | Code lu aujourd'hui | types dans `src/types/content.ts`, aucune table ni page correspondante |
-| Dépôt propre | Commande exécutée aujourd'hui | `git status -sb` : `master...origin/master`, aucun changement avant documentation |
-| `master` local et distant | Commande exécutée aujourd'hui | `git ls-remote` et HEAD local : `e98e46c` |
-| PR #6 fusionnée | Commande exécutée aujourd'hui | GitHub CLI : fusion le 18 juillet 2026, commit `e98e46c` |
-| Validation et déploiement GitHub | Résultat historique vérifié aujourd'hui | Actions du 18 juillet conclues `success` sur `e98e46c` |
-| PWA accessible | Commande exécutée aujourd'hui | requête HEAD : HTTP 200 le 13 novembre 2026 |
-| Validation complète de juillet | Résultat historique rapporté | 17 fichiers, 73 tests, lint/typecheck/format/cloud/PWA/build réussis ; couverture globale ~39 % |
-| Validation complète du 13 novembre | Échec d'environnement documenté | versions, PWA et cloud réussis ; arrêt sur `tsc` absent |
-| Réinstallation du 13 novembre | Commande interrompue | `npm ci` actif mais sans achèvement après plus de cinq minutes ; aucun lockfile modifié |
-| Test réel du lien magique | Inconnu aujourd'hui | non rejoué ; ancien `STATUS.md` le signalait déjà comme restant |
-| État live de la base Supabase | Inconnu aujourd'hui | aucune lecture MCP/SQL du projet distant pendant cette transmission |
-| Publication réelle sur un réseau | Non réalisée | aucun connecteur livré et aucun jeton fournisseur accepté |
-| Lots 6 à 10 | Proposition | feuille de route, aucun code ajouté pendant cette tâche |
+| Sujet                                                     | Qualification                           | Preuve ou limite                                                                                |
+| --------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Version 0.4.0                                             | Code lu aujourd'hui                     | `package.json`, manifeste et constantes contrôlées par `version:check`                          |
+| Brand Kits, éditeur, lots, projets et sauvegardes         | Code lu aujourd'hui                     | `src/App.tsx`, services de rendu, Dexie, pages bibliothèque et batch                            |
+| Connexion avant tableau de bord et onboarding obligatoire | Code lu aujourd'hui                     | `src/features/cloud/AppAccessGate.tsx`                                                          |
+| Mode local limité à la session                            | Code lu aujourd'hui                     | clé `sessionStorage` dans `AppAccessGate`                                                       |
+| Neuf tables Supabase avec RLS                             | Code lu aujourd'hui + commande exécutée | migration et succès de `npm run cloud:check` avant l'étape de typage                            |
+| Connecteurs sociaux indisponibles                         | Code lu aujourd'hui                     | `UnavailableSocialConnector` rejette toutes les opérations                                      |
+| Brouillons/publications non branchés                      | Code lu aujourd'hui                     | types dans `src/types/content.ts`, aucune table ni page correspondante                          |
+| Dépôt propre                                              | Commande exécutée aujourd'hui           | `git status -sb` : `master...origin/master`, aucun changement avant documentation               |
+| `master` local et distant                                 | Commande exécutée aujourd'hui           | `git ls-remote` et HEAD local : `e98e46c`                                                       |
+| PR #6 fusionnée                                           | Commande exécutée aujourd'hui           | GitHub CLI : fusion le 18 juillet 2026, commit `e98e46c`                                        |
+| Validation et déploiement GitHub                          | Résultat historique vérifié aujourd'hui | Actions du 18 juillet conclues `success` sur `e98e46c`                                          |
+| PWA accessible                                            | Commande exécutée aujourd'hui           | requête HEAD : HTTP 200 le 13 novembre 2026                                                     |
+| Validation complète de juillet                            | Résultat historique rapporté            | 17 fichiers, 73 tests, lint/typecheck/format/cloud/PWA/build réussis ; couverture globale ~39 % |
+| Validation complète du 13 novembre                        | Échec d'environnement documenté         | versions, PWA et cloud réussis ; arrêt sur `tsc` absent                                         |
+| Réinstallation du 13 novembre                             | Commande interrompue                    | `npm ci` actif mais sans achèvement après plus de cinq minutes ; aucun lockfile modifié         |
+| Test réel du lien magique                                 | Inconnu aujourd'hui                     | non rejoué ; ancien `STATUS.md` le signalait déjà comme restant                                 |
+| État live de la base Supabase                             | Inconnu aujourd'hui                     | aucune lecture MCP/SQL du projet distant pendant cette transmission                             |
+| Publication réelle sur un réseau                          | Non réalisée                            | aucun connecteur livré et aucun jeton fournisseur accepté                                       |
+| Lots 6 à 10                                               | Proposition                             | feuille de route, aucun code ajouté pendant cette tâche                                         |
 
 ## Contradictions et corrections à conserver visibles
 

@@ -21,4 +21,4 @@ Non réalisé : portefeuille de clients complet, synchronisation cloud des donn�
 
 Cadrer et faire valider le Lot 6 multi-clients avant d'implémenter le calendrier et la publication sociale.
 
-Transmission complète : [ouvrir la mémoire](<README.md>).
+Transmission complète : [ouvrir la mémoire](README.md).
