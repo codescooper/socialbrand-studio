@@ -1,6 +1,6 @@
 # Lot 6 — Portefeuille multi-clients : proposition de cadrage
 
-**Statut : proposition, à valider avant tout développement.** Rédigée le 3 décembre 2026 à partir du code de `master` (`e98e46c`).
+**Statut : validé le 3 décembre 2026** (voir « Décisions » en fin de document). Rédigé à partir du code de `master` (`e98e46c`).
 
 ## Objectif
 
@@ -81,3 +81,10 @@ Calendrier, brouillons et studio éditorial (Lot 7), portail de validation clien
 2. Accepter que les logos et Brand Kits des clients soient stockés sur Supabase (bucket privé) ?
 3. Les invitations doivent-elles inclure dès maintenant des personnes côté client (lecture seule), ou seulement l'équipe interne ?
 4. Ordre des PR : commencer par 6A (socle cloud) ou par 6B (sélecteur local, visible plus vite) ?
+
+## Décisions (3 décembre 2026)
+
+1. **Deux niveaux** Client › Marque en base ; l'interface reste simple quand un client n'a qu'une marque.
+2. **Stockage cloud accepté** : Brand Kits et logos sur Supabase, bucket privé, accès limité par les droits.
+3. **Invitations réservées à l'équipe interne** dans ce lot ; les personnes côté client arrivent au Lot 8.
+4. **On commence par 6A** (socle cloud). La migration ne sera appliquée sur Supabase qu'avec un feu vert explicite.
