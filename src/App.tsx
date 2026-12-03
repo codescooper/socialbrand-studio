@@ -1,5 +1,6 @@
 import {
   Box,
+  Building2,
   CircleHelp,
   Clock3,
   Download,
@@ -26,7 +27,7 @@ import {
   UserRound,
   ZoomIn,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, PointerEvent } from "react";
 import { Notifications } from "./components/Notifications";
 import { Onboarding } from "./components/Onboarding";
@@ -51,11 +52,15 @@ import { buildExportFilename, resetFileInput, validateImageFile } from "./utils/
 import { DEFAULT_PREFERENCES, APP_VERSION, isOnboardingComplete, loadPreferences, savePreferences, setOnboardingComplete, type AppPreferences } from "./services/appSettings";
 import { logLocalEvent } from "./services/localLogger";
 import { useAuth } from "./features/cloud/AuthProvider";
+import { ClientsPage, ScopeSelector } from "./features/portfolio/PortfolioUi";
+import { ensurePortfolio, loadActiveScope, loadPortfolio, saveActiveScope } from "./features/portfolio/portfolioService";
+import type { ActiveScope, Portfolio } from "./types/portfolio";
 
 const CloudPage = lazy(() => import("./features/cloud/CloudPage").then((module) => ({ default: module.CloudPage })));
 
 const nav = [
   [Grid2X2, "Vue d'ensemble"],
+  [Building2, "Clients"],
   [FolderOpen, "Projets"],
   [Palette, "Brand Kit"],
   [Network, "Réseaux"],
@@ -98,6 +103,9 @@ function Bee({ small = false }: { small?: boolean }) {
   );
 }
 
+const FALLBACK_KITS: BrandKit[] = [{ ...DEFAULT_BRAND_KIT, template: { ...DEFAULT_BRAND_KIT.template } }];
+type KitEntry = { kit: BrandKit; brandId: string };
+
 export default function App() {
   const auth = useAuth();
   const [active, setActive] = useState("Vue d'ensemble");
@@ -105,11 +113,22 @@ export default function App() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
-  const [brandKits, setBrandKits] = useState<BrandKit[]>([{ ...DEFAULT_BRAND_KIT, template: { ...DEFAULT_BRAND_KIT.template } }]);
+  const [kitEntries, setKitEntries] = useState<KitEntry[]>([]);
+  const [portfolio, setPortfolio] = useState<Portfolio>({ clients: [], brands: [] });
+  const [scope, setScope] = useState<ActiveScope | null>(null);
   const [brandKit, setBrandKit] = useState<BrandKit>({ ...DEFAULT_BRAND_KIT, template: { ...DEFAULT_BRAND_KIT.template } });
-  const [projects, setProjects] = useState<ProjectRecord[]>([]);
-  const [exports, setExports] = useState<ExportRecord[]>([]);
-  const [batches, setBatches] = useState<BatchHistoryRecord[]>([]);
+  const [allProjects, setProjects] = useState<ProjectRecord[]>([]);
+  const [allExports, setExports] = useState<ExportRecord[]>([]);
+  const [allBatches, setBatches] = useState<BatchHistoryRecord[]>([]);
+  // Lot 6B : seuls les Brand Kits de la marque active sont visibles ; projets, exports, lots et réseaux suivent leur Brand Kit.
+  const brandKits = useMemo(() => {
+    const visible = kitEntries.filter((entry) => entry.brandId === scope?.brandId).map((entry) => entry.kit);
+    return visible.length ? visible : FALLBACK_KITS;
+  }, [kitEntries, scope]);
+  const visibleKitIds = useMemo(() => new Set(brandKits.map((kit) => kit.id)), [brandKits]);
+  const projects = useMemo(() => allProjects.filter((item) => visibleKitIds.has(item.brandKitId)), [allProjects, visibleKitIds]);
+  const exports = useMemo(() => allExports.filter((item) => visibleKitIds.has(item.brandKitId)), [allExports, visibleKitIds]);
+  const batches = useMemo(() => allBatches.filter((item) => visibleKitIds.has(item.parameters.brandKitId)), [allBatches, visibleKitIds]);
   const [currentProjectId, setCurrentProjectId] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const [socialPreview, setSocialPreview] = useState("instagram_post");
@@ -156,21 +175,40 @@ export default function App() {
       if (notificationTimer.current) window.clearTimeout(notificationTimer.current);
     };
   }, []);
+  const reloadKits = async (activeScope: ActiveScope | null) => {
+    const records = await brandKitRepository.list();
+    const entries = records.map((item) => ({ kit: item.content, brandId: item.brandId || "" }));
+    setKitEntries(entries);
+    const visible = entries.filter((entry) => entry.brandId === activeScope?.brandId).map((entry) => entry.kit);
+    if (visible.length) setBrandKit((current) => visible.find((item) => item.id === current.id) || visible[0]);
+  };
   const refreshData = async () => {
-    const [kits, nextProjects, nextExports, nextBatches] = await Promise.all([
-      brandKitRepository.list(),
+    await ensurePortfolio();
+    const nextPortfolio = await loadPortfolio();
+    const nextScope = await loadActiveScope(nextPortfolio);
+    const [nextProjects, nextExports, nextBatches] = await Promise.all([
       db.projects.orderBy("lastOpenedAt").reverse().toArray(),
       db.exports.orderBy("exportedAt").reverse().toArray(),
       db.batches.orderBy("finishedAt").reverse().toArray(),
     ]);
-    if (kits.length) {
-      const content = kits.map((item) => item.content);
-      setBrandKits(content);
-      setBrandKit((current) => content.find((item) => item.id === current.id) || content[0]);
-    }
+    setPortfolio(nextPortfolio);
+    setScope(nextScope);
+    await reloadKits(nextScope);
     setProjects(nextProjects);
     setExports(nextExports);
     setBatches(nextBatches);
+  };
+  const changeScope = async (next: ActiveScope) => {
+    if (next.clientId === scope?.clientId && next.brandId === scope?.brandId) return;
+    if (projectDirty && !window.confirm("Changer de marque et abandonner les modifications non enregistrées du visuel ?")) return;
+    try {
+      await saveActiveScope(next);
+      setCurrentProjectId(undefined);
+      setProjectDirty(false);
+      await refreshData();
+    } catch {
+      showNotification("error", "Impossible de changer de marque. Réessayez.", true);
+    }
   };
   const openModule = (label: string) => {
     if (active === "Produits" && label !== "Produits" && projectDirty && !window.confirm("Abandonner les modifications non enregistrées du visuel ?")) return;
@@ -249,17 +287,28 @@ export default function App() {
     setProjectDirty(true);
     setBrandKit((kit) => normalizeBrandKit({ ...kit, template: { ...kit.template, [key]: value } }).brandKit);
   };
+  /** Enregistre la liste des Brand Kits de la marque active ; ceux des autres marques ne sont jamais touchés. */
   const persistBrandKits = async (kits: BrandKit[]) => {
+    if (!scope) throw new Error("Aucune marque active.");
+    const brandId = scope.brandId;
     const now = new Date().toISOString();
     await db.transaction("rw", db.brandKits, async () => {
       const existing = new Map((await db.brandKits.toArray()).map((item) => [item.id, item]));
       await db.brandKits.bulkPut(
-        kits.map((kit) => ({ id: kit.id, version: 1 as const, name: kit.brandName, content: kit, createdAt: existing.get(kit.id)?.createdAt || now, updatedAt: now })),
+        kits.map((kit) => ({
+          id: kit.id,
+          version: 1 as const,
+          name: kit.brandName,
+          content: kit,
+          createdAt: existing.get(kit.id)?.createdAt || now,
+          updatedAt: now,
+          brandId: existing.get(kit.id)?.brandId || brandId,
+        })),
       );
-      const removed = [...existing.keys()].filter((id) => !kits.some((kit) => kit.id === id));
+      const removed = [...existing.values()].filter((item) => item.brandId === brandId && !kits.some((kit) => kit.id === item.id)).map((item) => item.id);
       if (removed.length) await db.brandKits.bulkDelete(removed);
     });
-    setBrandKits(kits);
+    await reloadKits(scope);
   };
   const saveBrandKit = async () => {
     setBrandSaveStatus("saving");
@@ -283,7 +332,7 @@ export default function App() {
     setBrandKit(copy);
   };
   const deleteBrandKit = (id: string) => {
-    if (brandKits.length === 1) return showNotification("warning", "Au moins un Brand Kit doit rester disponible.", true);
+    if (brandKits.length === 1) return showNotification("warning", "Au moins un Brand Kit doit rester disponible pour cette marque.", true);
     if (!window.confirm("Supprimer définitivement ce Brand Kit ?")) return showNotification("warning", "Suppression annulée.");
     const next = brandKits.filter((kit) => kit.id !== id);
     void persistBrandKits(next).then(() => showNotification("success", "Brand Kit supprimé."));
@@ -511,6 +560,7 @@ export default function App() {
             <b>{active}</b>
             <span>{auth.user ? "Compte connecté · données locales et espace business" : "Données enregistrées localement"}</span>
           </div>
+          <ScopeSelector portfolio={portfolio} scope={scope} onChange={(next) => void changeScope(next)} onManage={() => openModule("Clients")} />
           <button
             className="new-btn"
             onClick={() => {
@@ -1102,7 +1152,9 @@ export default function App() {
               concurrency={preferences.batchConcurrency}
             />
           ) : active === "Projets" ? (
-            <ProjectsPage onOpen={(project) => void openProject(project)} notify={showNotification} />
+            <ProjectsPage brandKitIds={visibleKitIds} onOpen={(project) => void openProject(project)} notify={showNotification} />
+          ) : active === "Clients" ? (
+            <ClientsPage portfolio={portfolio} scope={scope} onChangeScope={(next) => void changeScope(next)} onChanged={refreshData} notify={showNotification} />
           ) : active === "Exports" ? (
             <ExportsPage items={exports} />
           ) : active === "Historique" ? (
