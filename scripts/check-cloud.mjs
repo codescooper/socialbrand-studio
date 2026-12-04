@@ -19,11 +19,19 @@ const requiredTables = [
   "oauth_states",
   "social_sync_jobs",
   "security_audit_events",
+  "clients",
+  "brands",
+  "brand_kits",
+  "client_access",
+  "workspace_invitations",
+  "activity_log",
 ];
 for (const table of requiredTables) {
   if (!migration.includes(`create table public.${table}`)) throw new Error(`Table cloud manquante : ${table}`);
   if (!migration.includes(`alter table public.${table} enable row level security`)) throw new Error(`RLS manquante : ${table}`);
 }
+if (!/insert into storage\.buckets[^;]*'brand-assets'[^;]*false/.test(migration)) throw new Error("Le bucket brand-assets doit rester privé.");
+if (/grant select on public\.workspace_invitations/.test(migration)) throw new Error("L’empreinte des jetons d’invitation ne doit pas être lisible.");
 const envExample = readFileSync(join(root, ".env.example"), "utf8");
 if (/vite_[a-z0-9_]*(secret|service_role|encryption)/i.test(envExample)) throw new Error("Un secret serveur est préfixé par VITE_.");
 const frontendFiles = readdirSync(join(root, "src"), { recursive: true })
