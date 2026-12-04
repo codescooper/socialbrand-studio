@@ -3689,7 +3689,7 @@ summary:focus-visible,
   background: #d4d4cf;
   border-radius: 4px;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1200px) {
   .batch-layout {
     grid-template-columns: 1fr;
   }
