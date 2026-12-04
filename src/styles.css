@@ -479,65 +479,6 @@ body {
     grid-row: auto;
   }
 }
-@media (max-width: 800px) {
-  .app-shell {
-    display: block;
-  }
-  .sidebar {
-    position: sticky;
-    z-index: 30;
-    top: 0;
-    width: 100%;
-    height: auto;
-    padding: 9px 10px;
-  }
-  .sidebar .brand,
-  .sidebar-bottom,
-  .sidebar .profile {
-    display: none;
-  }
-  .sidebar nav {
-    flex-direction: row;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .sidebar nav button {
-    width: auto;
-    flex: 0 0 auto;
-    padding: 9px 11px;
-    white-space: nowrap;
-  }
-  main {
-    grid-column: auto;
-  }
-  header {
-    position: static;
-    height: auto;
-    min-height: 62px;
-    padding: 10px 14px;
-  }
-  .content {
-    padding: 16px 12px;
-  }
-  .social-hero,
-  .social-section-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .social-brand-controls {
-    width: 100%;
-  }
-  .social-section-heading p {
-    text-align: left;
-  }
-  .social-account-grid {
-    grid-template-columns: 1fr;
-  }
-  .social-guided-empty {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-}
 
 .cloud-page {
   display: grid;
@@ -700,11 +641,21 @@ button {
 }
 .brand-mark span {
   position: relative;
-  font: 800 16px Manrope;
+  font:
+    800 16px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
 }
 .brand b {
   display: block;
-  font: 700 15px Manrope;
+  font:
+    700 15px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   letter-spacing: -0.3px;
 }
 .brand small {
@@ -890,7 +841,12 @@ header {
 }
 .page-heading h1,
 .module-page h1 {
-  font: 800 28px Manrope;
+  font:
+    800 28px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 8px 0 5px;
   letter-spacing: -0.8px;
 }
@@ -952,10 +908,20 @@ header {
   background: #fff4ad;
   display: grid;
   place-items: center;
-  font: 700 10px Manrope;
+  font:
+    700 10px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
 }
 .card-title h2 {
-  font: 700 14px Manrope;
+  font:
+    700 14px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .card-title p {
@@ -1134,7 +1100,12 @@ header {
   max-height: 28px;
 }
 .mock-brand b {
-  font: 700 10px Manrope;
+  font:
+    700 10px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
 }
 .mock-footer small {
   text-align: right;
@@ -1142,7 +1113,12 @@ header {
   line-height: 1.5;
 }
 .brand-preview h3 {
-  font: 700 14px Manrope;
+  font:
+    700 14px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .brand-preview > p {
@@ -1179,7 +1155,12 @@ header {
   margin-bottom: 18px;
 }
 .drop-zone h2 {
-  font: 700 18px Manrope;
+  font:
+    700 18px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 4px;
 }
 .drop-zone p {
@@ -1346,7 +1327,12 @@ header {
   align-self: start;
 }
 .quick-panel h2 {
-  font: 700 19px Manrope;
+  font:
+    700 19px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 12px 0 5px;
 }
 .quick-panel > p {
@@ -1527,7 +1513,12 @@ header {
   gap: 6px;
 }
 .welcome h1 {
-  font: 800 29px/1.16 Manrope;
+  font:
+    800 29px/1.16 Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 10px 0 8px;
   letter-spacing: -1px;
 }
@@ -1657,7 +1648,12 @@ header {
   color: #888;
 }
 .stats strong {
-  font: 700 22px Manrope;
+  font:
+    700 22px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   line-height: 1.2;
   margin: 2px 0;
 }
@@ -1675,7 +1671,12 @@ header {
   margin-bottom: 14px;
 }
 .section-title h2 {
-  font: 700 18px Manrope;
+  font:
+    700 18px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .section-title p {
@@ -1769,7 +1770,12 @@ header {
   position: absolute;
   left: 17px;
   bottom: 20px;
-  font: 800 19px Manrope;
+  font:
+    800 19px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   z-index: 1;
 }
 .product-shape {
@@ -1871,7 +1877,12 @@ header {
   letter-spacing: 1.4px;
 }
 .assistant h3 {
-  font: 700 14px Manrope;
+  font:
+    700 14px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 3px 0;
 }
 .assistant p {
@@ -1929,7 +1940,12 @@ header {
   margin-bottom: 12px;
 }
 .library-heading h2 {
-  font: 700 13px Manrope;
+  font:
+    700 13px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .library-heading span {
@@ -2046,10 +2062,20 @@ header {
   background: #fff2a1;
   display: grid;
   place-items: center;
-  font: 700 9px Manrope;
+  font:
+    700 9px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
 }
 .batch-step h2 {
-  font: 700 13px Manrope;
+  font:
+    700 13px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .batch-step p {
@@ -2408,6 +2434,9 @@ summary:focus-visible,
 .header-context b {
   font:
     700 13px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
     sans-serif;
 }
 .header-context span {
@@ -2472,7 +2501,12 @@ summary:focus-visible,
   height: 30px;
 }
 .onboarding-dialog h1 {
-  font: 800 27px Manrope;
+  font:
+    800 27px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 18px 0 8px;
 }
 .onboarding-dialog p {
@@ -2508,7 +2542,12 @@ summary:focus-visible,
   padding: 28px;
 }
 .help-page h2 {
-  font: 750 18px Manrope;
+  font:
+    750 18px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 28px 0 12px;
 }
 .help-grid {
@@ -2571,7 +2610,12 @@ summary:focus-visible,
   margin-bottom: 14px;
 }
 .settings-card h2 {
-  font: 750 16px Manrope;
+  font:
+    750 16px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0 0 15px;
 }
 .settings-grid {
@@ -2604,7 +2648,12 @@ summary:focus-visible,
   margin: 0 0 28px;
 }
 .startup-checklist h2 {
-  font: 750 18px Manrope;
+  font:
+    750 18px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 6px 0 14px;
 }
 .startup-checklist ul {
@@ -2702,6 +2751,65 @@ summary:focus-visible,
     gap: 12px;
   }
 }
+@media (max-width: 800px) {
+  .app-shell {
+    display: block;
+  }
+  .sidebar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    width: 100%;
+    height: auto;
+    padding: 9px 10px;
+  }
+  .sidebar .brand,
+  .sidebar-bottom,
+  .sidebar .profile {
+    display: none;
+  }
+  .sidebar nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .sidebar nav button {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 9px 11px;
+    white-space: nowrap;
+  }
+  main {
+    grid-column: auto;
+  }
+  header {
+    position: static;
+    height: auto;
+    min-height: 62px;
+    padding: 10px 14px;
+  }
+  .content {
+    padding: 16px 12px;
+  }
+  .social-hero,
+  .social-section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .social-brand-controls {
+    width: 100%;
+  }
+  .social-section-heading p {
+    text-align: left;
+  }
+  .social-account-grid {
+    grid-template-columns: 1fr;
+  }
+  .social-guided-empty {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
 .adaptive-canvas {
   margin-inline: auto;
 }
@@ -2761,6 +2869,8 @@ summary:focus-visible,
   font:
     800 19px Manrope,
     Inter,
+    "Segoe UI",
+    Arial,
     sans-serif;
   letter-spacing: -0.6px;
 }
@@ -2859,6 +2969,8 @@ summary:focus-visible,
   font:
     800 clamp(42px, 5.1vw, 73px) / 1.02 Manrope,
     Inter,
+    "Segoe UI",
+    Arial,
     sans-serif;
   letter-spacing: -3px;
 }
@@ -2926,6 +3038,8 @@ summary:focus-visible,
   font:
     800 31px/1.15 Manrope,
     Inter,
+    "Segoe UI",
+    Arial,
     sans-serif;
   letter-spacing: -1px;
 }
@@ -3117,6 +3231,8 @@ summary:focus-visible,
   font:
     800 clamp(34px, 4vw, 50px)/1.05 Manrope,
     Inter,
+    "Segoe UI",
+    Arial,
     sans-serif;
   letter-spacing: -2px;
 }
@@ -3553,7 +3669,12 @@ summary:focus-visible,
   padding: 12px;
 }
 .batch-final h3 {
-  font: 700 11px Manrope;
+  font:
+    700 11px Manrope,
+    Inter,
+    "Segoe UI",
+    Arial,
+    sans-serif;
   margin: 0;
 }
 .batch-final p {
