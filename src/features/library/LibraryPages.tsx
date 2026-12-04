@@ -9,12 +9,12 @@ import { APP_VERSION, DEFAULT_PREFERENCES, type AppPreferences } from "../../ser
 
 type Notify = (level: "success" | "warning" | "error", message: string, persistent?: boolean) => void;
 const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.round(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
-export function ProjectsPage({ onOpen, notify }: { onOpen: (project: ProjectRecord) => void; notify: Notify }) {
+export function ProjectsPage({ brandKitIds, onOpen, notify }: { brandKitIds?: Set<string>; onOpen: (project: ProjectRecord) => void; notify: Notify }) {
   const [items, setItems] = useState<ProjectRecord[]>([]);
   const [query, setQuery] = useState("");
   const reload = () => void db.projects.orderBy("lastOpenedAt").reverse().toArray().then(setItems);
   useEffect(reload, []);
-  const shown = items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
+  const shown = items.filter((item) => (!brandKitIds || brandKitIds.has(item.brandKitId)) && item.name.toLowerCase().includes(query.toLowerCase()));
   return (
     <Library title="Projets" icon={<FolderOpen />} intro="Retrouvez et reprenez vos visuels enregistrés.">
       <SearchBox value={query} onChange={setQuery} />
