@@ -199,6 +199,22 @@ describe("saveBrandKitsForBrand", () => {
     expect((await db.brandKits.get(kitA.id))?.content.slogan).toBe(kitA.content.slogan);
   });
 
+  it("refuse de recréer un kit supprimé ailleurs et de supprimer un kit dont le compte social entrerait en conflit", async () => {
+    await ensurePortfolio();
+    const a = await createClient("Client A", "Marque A");
+    const kept = (await db.brandKits.where("brandId").equals(a.brandId).first())!;
+    const ghost = { ...kept.content, id: "kit-ghost" };
+    await expect(saveBrandKitsForBrand(a.brandId, [ghost], [], ["kit-ghost"])).rejects.toThrow(/supprimé/);
+    expect(await db.brandKits.get("kit-ghost")).toBeUndefined();
+
+    await saveBrandKitsForBrand(a.brandId, [{ ...kept.content, id: "kit-other" }]);
+    const account = (id: string, brandKitId: string) => ({ id, brandKitId, platform: "instagram", displayName: id, updatedAt: now }) as never;
+    await db.socialAccounts.bulkAdd([account("acc-kept", kept.id), account("acc-other", "kit-other")]);
+    await expect(saveBrandKitsForBrand(a.brandId, [], ["kit-other"])).rejects.toThrow(/compte instagram/);
+    expect(await db.brandKits.get("kit-other")).toBeDefined();
+    expect((await db.socialAccounts.get("acc-other"))?.brandKitId).toBe("kit-other");
+  });
+
   it("ne supprime que les kits demandés, même si un autre onglet en a ajouté entre-temps", async () => {
     await ensurePortfolio();
     const a = await createClient("Client A", "Marque A");

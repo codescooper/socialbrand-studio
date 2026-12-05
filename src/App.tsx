@@ -145,6 +145,10 @@ export default function App() {
   // Numéros de génération : un rechargement plus ancien qui termine en dernier n'écrase jamais l'état plus récent.
   const refreshSeq = useRef(0);
   const kitsSeq = useRef(0);
+  // Change à chaque changement de marque : une opération lancée avant n'applique plus son résultat.
+  const scopeToken = useRef(0);
+  // Change à chaque modification du Brand Kit : une sauvegarde ne marque « enregistré » que ce qu'elle a réellement écrit.
+  const brandRevision = useRef(0);
   const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
   const imageUrlRef = useRef("");
   const notificationTimer = useRef<number | null>(null);
@@ -203,6 +207,7 @@ export default function App() {
     setPortfolio(nextPortfolio);
     setScope(nextScope);
     await reloadKits(nextScope);
+    if (seq !== refreshSeq.current) return undefined;
     setProjects(nextProjects);
     setExports(nextExports);
     setBatches(nextBatches);
@@ -210,6 +215,7 @@ export default function App() {
   };
   /** Vide l'éditeur (projet, image, modifications) pour qu'aucun contenu d'une marque ne passe dans une autre. */
   const resetEditor = () => {
+    scopeToken.current++;
     setCurrentProjectId(undefined);
     setProjectDirty(false);
     setBrandDirty(false);
@@ -305,29 +311,54 @@ export default function App() {
     event.preventDefault();
     void loadImage(event.dataTransfer.files?.[0]);
   };
+  const markBrandDirty = () => {
+    brandRevision.current++;
+    setBrandDirty(true);
+  };
+  /** Remplace le Brand Kit en cours d'édition, après confirmation s'il a des modifications non enregistrées. */
+  const selectBrandKit = (kit: BrandKit, isNewDraft = false) => {
+    if (kit.id === brandKit.id && !isNewDraft) return;
+    if (brandDirty && !window.confirm("Abandonner les modifications non enregistrées de ce Brand Kit ?")) return;
+    setBrandKit(kit);
+    setBrandSaveStatus("idle");
+    if (isNewDraft) markBrandDirty();
+    else setBrandDirty(false);
+  };
   const updateBrand = <K extends keyof BrandKit>(key: K, value: BrandKit[K]) => {
     setBrandSaveStatus("idle");
-    setBrandDirty(true);
+    markBrandDirty();
     setBrandKit((kit) => ({ ...kit, [key]: value }));
   };
   const updateTemplate = <K extends keyof BrandKit["template"]>(key: K, value: BrandKit["template"][K]) => {
     setBrandSaveStatus("idle");
     setProjectDirty(true);
+    if (active === "Brand Kit") markBrandDirty();
     setBrandKit((kit) => normalizeBrandKit({ ...kit, template: { ...kit.template, [key]: value } }).brandKit);
   };
   /** Enregistre des Brand Kits de la marque active ; ceux des autres marques ne sont jamais touchés. */
   const persistBrandKits = async (upserts: BrandKit[], removeIds: string[] = []) => {
     if (!scope) throw new Error("Aucune marque active.");
-    await saveBrandKitsForBrand(scope.brandId, upserts, removeIds);
-    await reloadKits(scope);
+    const token = scopeToken.current;
+    // Un kit déjà connu doit encore exister : on ne recrée pas un kit supprimé dans un autre onglet.
+    const known = upserts.filter((kit) => kitEntries.some((entry) => entry.kit.id === kit.id)).map((kit) => kit.id);
+    await saveBrandKitsForBrand(scope.brandId, upserts, removeIds, known);
+    if (token !== scopeToken.current) return;
+    // Après une suppression, projets, exports et lots ont été rattachés à un autre kit : on recharge tout.
+    if (removeIds.length) await refreshData();
+    else await reloadKits(scope);
   };
   const saveBrandKit = async () => {
     setBrandSaveStatus("saving");
     const normalized = normalizeBrandKit(brandKit).brandKit;
+    const revision = brandRevision.current;
     setBrandKit(normalized);
     try {
       await persistBrandKits([normalized]);
-      setBrandDirty(false);
+      if (revision === brandRevision.current) {
+        setBrandDirty(false);
+        // Sans visuel chargé, les réglages de gabarit modifiés ici sont ceux du Brand Kit, désormais enregistrés.
+        if (!imageFile) setProjectDirty(false);
+      }
       setBrandSaveStatus("saved");
       showNotification("success", "Brand Kit sauvegardé dans IndexedDB.");
     } catch (error) {
@@ -335,7 +366,7 @@ export default function App() {
       showNotification("error", error instanceof Error ? error.message : "Erreur de sauvegarde.", true);
     }
   };
-  const createBrandKit = () => setBrandKit({ ...DEFAULT_BRAND_KIT, id: crypto.randomUUID(), brandName: "Nouvelle marque", template: { ...DEFAULT_BRAND_KIT.template } });
+  const createBrandKit = () => selectBrandKit({ ...DEFAULT_BRAND_KIT, id: crypto.randomUUID(), brandName: "Nouvelle marque", template: { ...DEFAULT_BRAND_KIT.template } }, true);
   const duplicateBrandKit = (kit: BrandKit) => {
     const copy = { ...kit, id: crypto.randomUUID(), brandName: `${kit.brandName} — copie`, template: { ...kit.template } };
     void persistBrandKits([copy])
@@ -369,7 +400,8 @@ export default function App() {
       if (!result) throw new Error("invalid-structure");
       let imported = result.brandKit;
       // L'identifiant est comparé à tous les Brand Kits de l'appareil, pas seulement à ceux de la marque active.
-      if (kitEntries.some((entry) => entry.kit.id === imported.id)) imported = { ...imported, id: crypto.randomUUID(), brandName: `${imported.brandName} — importé` };
+      if (kitEntries.some((entry) => entry.kit.id === imported.id) || (await db.brandKits.get(imported.id)))
+        imported = { ...imported, id: crypto.randomUUID(), brandName: `${imported.brandName} — importé` };
       await persistBrandKits([imported]);
       setBrandKit(imported);
       showNotification(
@@ -514,8 +546,11 @@ export default function App() {
     if (!kit) return showNotification("error", "Le Brand Kit du projet manque et aucun remplacement n’est disponible.", true);
     const asset = project.sourceAssetId ? await db.assets.get(project.sourceAssetId) : undefined;
     if (!asset) return showNotification("error", "L’image source de ce projet n’est plus disponible. Le projet reste conservé.", true);
+    const token = scopeToken.current;
     const file = new File([asset.blob], asset.name, { type: asset.mimeType });
     await loadImage(file);
+    // La marque a changé pendant le chargement : le projet de l'ancienne marque n'est pas restauré.
+    if (token !== scopeToken.current) return;
     setBrandKit({ ...kit, template: project.renderSettings });
     setSocialPreview(project.socialFormat);
     setExportType(project.exportFormat);
@@ -646,10 +681,10 @@ export default function App() {
                       aria-pressed={kit.id === brandKit.id}
                       className={kit.id === brandKit.id ? "selected" : ""}
                       key={kit.id}
-                      onClick={() => setBrandKit(kit)}
+                      onClick={() => selectBrandKit(kit)}
                       tabIndex={0}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") setBrandKit(kit);
+                        if (e.key === "Enter" || e.key === " ") selectBrandKit(kit);
                       }}
                     >
                       <div className="kit-swatch" style={{ background: kit.primaryColor }}>
