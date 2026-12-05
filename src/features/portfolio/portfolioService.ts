@@ -155,6 +155,44 @@ export function renameBrand(brandId: string, value: string) {
   });
 }
 
+/**
+ * Enregistre des Brand Kits d'une marque par opérations explicites (ajout/modification puis suppression),
+ * sans jamais réécrire la liste complète : un onglet resté ouvert ne peut pas effacer un kit ajouté ailleurs.
+ * Un kit appartenant à une autre marque n'est jamais écrasé. Les projets, exports, lots et comptes sociaux
+ * d'un kit supprimé sont rattachés à un kit restant de la même marque pour rester visibles.
+ */
+export function saveBrandKitsForBrand(brandId: string, upserts: BrandKit[], removeIds: string[] = []) {
+  return write(async () => {
+    const now = new Date().toISOString();
+    await db.transaction("rw", [db.brands, db.brandKits, db.projects, db.exports, db.batches, db.socialAccounts], async () => {
+      if (!(await db.brands.get(brandId))) throw new PortfolioError("Marque introuvable.");
+      for (const kit of upserts) {
+        const existing = await db.brandKits.get(kit.id);
+        if (existing?.brandId && existing.brandId !== brandId) throw new PortfolioError("Ce Brand Kit appartient à une autre marque. Il n’a pas été modifié.");
+        await db.brandKits.put({ id: kit.id, version: 1, name: kit.brandName, content: kit, createdAt: existing?.createdAt || now, updatedAt: now, brandId });
+      }
+      const removable = (await db.brandKits.bulkGet(removeIds)).filter((item) => item?.brandId === brandId).map((item) => item!.id);
+      if (!removable.length) return;
+      const remaining = (await db.brandKits.where("brandId").equals(brandId).toArray()).filter((item) => !removable.includes(item.id));
+      if (!remaining.length) throw new PortfolioError("Au moins un Brand Kit doit rester disponible pour cette marque.");
+      const fallbackId = remaining.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0].id;
+      const removed = new Set(removable);
+      await db.projects.where("brandKitId").anyOf(removable).modify({ brandKitId: fallbackId });
+      await db.exports.filter((item) => removed.has(item.brandKitId)).modify({ brandKitId: fallbackId });
+      await db.batches
+        .filter((item) => removed.has(item.parameters.brandKitId))
+        .modify((item) => {
+          item.parameters = { ...item.parameters, brandKitId: fallbackId };
+        });
+      for (const account of await db.socialAccounts.where("brandKitId").anyOf(removable).toArray()) {
+        const taken = await db.socialAccounts.where("[brandKitId+platform]").equals([fallbackId, account.platform]).first();
+        if (!taken) await db.socialAccounts.update(account.id, { brandKitId: fallbackId, updatedAt: now });
+      }
+      await db.brandKits.bulkDelete(removable);
+    });
+  });
+}
+
 /** Archive ou réactive un client. Ses données restent sur l'appareil ; le dernier client actif ne peut pas être archivé. */
 export function setClientStatus(clientId: string, status: ClientStatus) {
   return write(async () => {

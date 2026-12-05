@@ -18,21 +18,39 @@ const JSON_FILES: Record<Exclude<keyof BackupData, "assets">, string> = {
   socialPostMetricSnapshots: "data/social-post-metric-snapshots.json",
 };
 const LEGACY_REQUIRED = new Set<keyof typeof JSON_FILES>(["brandKits", "projects", "exports", "batches", "settings"]);
+/** Lit toutes les tables dans une seule transaction en lecture : la sauvegarde est un instantané cohérent. */
 export async function readAllData(): Promise<BackupData> {
-  return {
-    clients: await db.clients.toArray(),
-    brands: await db.brands.toArray(),
-    brandKits: await db.brandKits.toArray(),
-    projects: await db.projects.toArray(),
-    exports: await db.exports.toArray(),
-    batches: await db.batches.toArray(),
-    settings: await db.settings.toArray(),
-    assets: await db.assets.toArray(),
-    socialAccounts: await db.socialAccounts.toArray(),
-    socialMetricSnapshots: await db.socialMetricSnapshots.toArray(),
-    socialPosts: await db.socialPosts.toArray(),
-    socialPostMetricSnapshots: await db.socialPostMetricSnapshots.toArray(),
-  };
+  return db.transaction(
+    "r",
+    [
+      db.clients,
+      db.brands,
+      db.brandKits,
+      db.projects,
+      db.exports,
+      db.batches,
+      db.settings,
+      db.assets,
+      db.socialAccounts,
+      db.socialMetricSnapshots,
+      db.socialPosts,
+      db.socialPostMetricSnapshots,
+    ],
+    async () => ({
+      clients: await db.clients.toArray(),
+      brands: await db.brands.toArray(),
+      brandKits: await db.brandKits.toArray(),
+      projects: await db.projects.toArray(),
+      exports: await db.exports.toArray(),
+      batches: await db.batches.toArray(),
+      settings: await db.settings.toArray(),
+      assets: await db.assets.toArray(),
+      socialAccounts: await db.socialAccounts.toArray(),
+      socialMetricSnapshots: await db.socialMetricSnapshots.toArray(),
+      socialPosts: await db.socialPosts.toArray(),
+      socialPostMetricSnapshots: await db.socialPostMetricSnapshots.toArray(),
+    }),
+  );
 }
 export async function exportBackup() {
   const data = await readAllData();
@@ -136,8 +154,9 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
           ]);
         const choose = async (table: { get(id: string): Promise<unknown> }, id: string) => (mode === "merge" && (await table.get(id)) ? crypto.randomUUID() : id);
         for (const item of data.clients) {
+          // Même identifiant = même client (éventuellement renommé ici) : on le réutilise, sans créer de copie à chaque fusion.
           const existing = mode === "merge" ? await db.clients.get(item.id) : undefined;
-          if (existing && existing.name === item.name) {
+          if (existing) {
             remap.set(item.id, existing.id);
             continue;
           }
@@ -149,7 +168,7 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
         for (const item of data.brands) {
           const clientId = remap.get(item.clientId) || item.clientId;
           const existing = mode === "merge" ? await db.brands.get(item.id) : undefined;
-          if (existing && existing.name === item.name && existing.clientId === clientId) {
+          if (existing) {
             remap.set(item.id, existing.id);
             continue;
           }
@@ -160,13 +179,15 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
         }
         for (const item of data.brandKits) {
           const existing = mode === "merge" ? await db.brandKits.get(item.id) : undefined;
-          if (existing && JSON.stringify(existing.content) === JSON.stringify(item.content)) {
+          const brandId = item.brandId && (remap.get(item.brandId) || item.brandId);
+          // Un kit identique n'est réutilisé que s'il est rattaché à la même marque ; sinon une copie est créée sous la marque importée.
+          if (existing && existing.brandId === brandId && JSON.stringify(existing.content) === JSON.stringify(item.content)) {
             remap.set(item.id, existing.id);
             continue;
           }
           const id = await choose(db.brandKits, item.id);
           remap.set(item.id, id);
-          await db.brandKits.put({ ...item, id, content: { ...item.content, id }, brandId: item.brandId && (remap.get(item.brandId) || item.brandId) });
+          await db.brandKits.put({ ...item, id, content: { ...item.content, id }, brandId });
           imported++;
         }
         for (const item of data.assets) {

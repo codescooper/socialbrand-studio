@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_BRAND_KIT } from "../../constants/brandKitDefaults";
-import { db } from "../../db/database";
+import { db, SocialBrandDatabase } from "../../db/database";
 import { initializePersistence } from "../../db/migrations";
 import type { Portfolio } from "../../types/portfolio";
 import { exportBackup, importBackup } from "../backup/backupService";
@@ -17,6 +18,7 @@ import {
   renameClient,
   resolveScope,
   saveActiveScope,
+  saveBrandKitsForBrand,
   setClientStatus,
 } from "./portfolioService";
 
@@ -120,6 +122,8 @@ describe("portefeuille local", () => {
     await setClientStatus(second.clientId, "active");
     const added = await createBrand(second.clientId, "Nouvelle");
     expect(await db.brandKits.where("brandId").equals(added.brandId).count()).toBe(1);
+    const brand = (await loadPortfolio()).brands.find((item) => item.id === added.brandId);
+    expect(brand).toMatchObject({ clientId: second.clientId, name: "Nouvelle" });
   });
 
   it("mémorise le scope actif et se replie si le client est archivé", async () => {
@@ -151,8 +155,108 @@ describe("portefeuille local", () => {
     expect((await db.clients.get(scope.clientId))?.name).toBe("Client sauvegardé");
     expect((await db.brandKits.get(kitId))?.brandId).toBe(scope.brandId);
 
+    // Fusion dans une base où le client a disparu : il doit revenir, sans doublon pour la marque déjà présente.
+    await db.clients.delete(scope.clientId);
     await importBackup(backup, "merge");
+    expect((await db.clients.get(scope.clientId))?.name).toBe("Client sauvegardé");
     const restoredBrands = (await db.brands.toArray()).filter((brand) => brand.name === "Marque sauvegardée");
     expect(restoredBrands).toHaveLength(1);
+  });
+
+  it("ne duplique pas un client renommé localement lors de fusions répétées", async () => {
+    await ensurePortfolio();
+    const scope = await createClient("Nom d'origine", "Marque");
+    const backup = new File([await exportBackup()], "backup.zip", { type: "application/zip" });
+    await renameClient(scope.clientId, "Nom local");
+    await importBackup(backup, "merge");
+    await importBackup(backup, "merge");
+    const clients = await db.clients.toArray();
+    expect(clients.filter((client) => client.id === scope.clientId || client.name === "Nom d'origine")).toHaveLength(1);
+    expect((await db.clients.get(scope.clientId))?.name).toBe("Nom local");
+  });
+
+  it("à la fusion, un kit identique rattaché à une autre marque est recopié sous la marque importée", async () => {
+    await ensurePortfolio();
+    const a = await createClient("Client A", "Marque A");
+    const b = await createClient("Client B", "Marque B");
+    const kit = (await db.brandKits.where("brandId").equals(a.brandId).first())!;
+    const backup = new File([await exportBackup()], "backup.zip", { type: "application/zip" });
+    await db.brandKits.update(kit.id, { brandId: b.brandId });
+    await importBackup(backup, "merge");
+    const underA = await db.brandKits.where("brandId").equals(a.brandId).toArray();
+    expect(underA.map((item) => item.content.brandName)).toContain(kit.content.brandName);
+    expect((await db.brandKits.get(kit.id))?.brandId).toBe(b.brandId);
+  });
+});
+
+describe("saveBrandKitsForBrand", () => {
+  it("n'écrase jamais un Brand Kit d'une autre marque", async () => {
+    await ensurePortfolio();
+    const a = await createClient("Client A", "Marque A");
+    const b = await createClient("Client B", "Marque B");
+    const kitA = (await db.brandKits.where("brandId").equals(a.brandId).first())!;
+    await expect(saveBrandKitsForBrand(b.brandId, [{ ...kitA.content, slogan: "piraté" }])).rejects.toThrow(/autre marque/);
+    expect((await db.brandKits.get(kitA.id))?.content.slogan).toBe(kitA.content.slogan);
+  });
+
+  it("ne supprime que les kits demandés, même si un autre onglet en a ajouté entre-temps", async () => {
+    await ensurePortfolio();
+    const a = await createClient("Client A", "Marque A");
+    const first = (await db.brandKits.where("brandId").equals(a.brandId).first())!;
+    const second = { ...first.content, id: "kit-second", brandName: "Second" };
+    const third = { ...first.content, id: "kit-third", brandName: "Ajouté ailleurs" };
+    await saveBrandKitsForBrand(a.brandId, [second]);
+    await saveBrandKitsForBrand(a.brandId, [third]);
+    await saveBrandKitsForBrand(a.brandId, [], ["kit-second"]);
+    const ids = (await db.brandKits.where("brandId").equals(a.brandId).toArray()).map((item) => item.id).sort();
+    expect(ids).toEqual([first.id, "kit-third"].sort());
+  });
+
+  it("rattache les projets, exports et lots d'un kit supprimé à un kit restant de la marque", async () => {
+    await ensurePortfolio();
+    const a = await createClient("Client A", "Marque A");
+    const kept = (await db.brandKits.where("brandId").equals(a.brandId).first())!;
+    await saveBrandKitsForBrand(a.brandId, [{ ...kept.content, id: "kit-removed", brandName: "À supprimer" }]);
+    await db.projects.add({ id: "p1", brandKitId: "kit-removed" } as never);
+    await db.exports.add({ id: "e1", brandKitId: "kit-removed" } as never);
+    await db.batches.add({ id: "b1", parameters: { brandKitId: "kit-removed" } } as never);
+    await saveBrandKitsForBrand(a.brandId, [], ["kit-removed"]);
+    expect((await db.projects.get("p1"))?.brandKitId).toBe(kept.id);
+    expect((await db.exports.get("e1"))?.brandKitId).toBe(kept.id);
+    expect((await db.batches.get("b1"))?.parameters.brandKitId).toBe(kept.id);
+    await expect(saveBrandKitsForBrand(a.brandId, [], [kept.id])).rejects.toThrow(/au moins un Brand Kit/i);
+  });
+});
+
+describe("mise à niveau Dexie v2 → v3", () => {
+  it("conserve les tables existantes et leurs données", async () => {
+    const name = "upgrade-v2-v3";
+    await Dexie.delete(name);
+    const legacy = new Dexie(name);
+    legacy.version(2).stores({
+      brandKits: "id, name, updatedAt",
+      projects: "id, name, brandKitId, updatedAt, lastOpenedAt",
+      exports: "id, projectId, batchJobId, status, exportedAt, filename",
+      batches: "id, finishedAt, cancelled",
+      settings: "key, updatedAt",
+      assets: "id, type, lastUsedAt",
+      socialAccounts: "id, brandKitId, platform, &[brandKitId+platform], updatedAt, lastSyncedAt",
+      socialMetricSnapshots: "id, socialAccountId, capturedAt, periodStart, periodEnd, [socialAccountId+capturedAt]",
+      socialPosts: "id, socialAccountId, externalPostId, platform, publishedAt, fetchedAt, &[socialAccountId+externalPostId]",
+      socialPostMetricSnapshots: "id, socialPostId, capturedAt, [socialPostId+capturedAt]",
+    });
+    await legacy.table("projects").add({ id: "p1", name: "Projet", brandKitId: "k1", updatedAt: now, lastOpenedAt: now });
+    await legacy.table("exports").add({ id: "e1", exportedAt: now });
+    await legacy.table("settings").add({ key: "x", updatedAt: now });
+    legacy.close();
+    const upgraded = new SocialBrandDatabase(name);
+    await upgraded.open();
+    expect(upgraded.verno).toBe(3);
+    expect(await upgraded.projects.get("p1")).toMatchObject({ name: "Projet" });
+    expect(await upgraded.exports.count()).toBe(1);
+    expect(await upgraded.settings.count()).toBe(1);
+    expect(await upgraded.clients.count()).toBe(0);
+    upgraded.close();
+    await Dexie.delete(name);
   });
 });

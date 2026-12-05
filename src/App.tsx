@@ -53,7 +53,7 @@ import { DEFAULT_PREFERENCES, APP_VERSION, isOnboardingComplete, loadPreferences
 import { logLocalEvent } from "./services/localLogger";
 import { useAuth } from "./features/cloud/AuthProvider";
 import { ClientsPage, ScopeSelector } from "./features/portfolio/PortfolioUi";
-import { ensurePortfolio, loadActiveScope, loadPortfolio, saveActiveScope } from "./features/portfolio/portfolioService";
+import { ensurePortfolio, loadActiveScope, loadPortfolio, saveActiveScope, saveBrandKitsForBrand } from "./features/portfolio/portfolioService";
 import type { ActiveScope, Portfolio } from "./types/portfolio";
 
 const CloudPage = lazy(() => import("./features/cloud/CloudPage").then((module) => ({ default: module.CloudPage })));
@@ -140,6 +140,11 @@ export default function App() {
   const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_PREFERENCES);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [projectDirty, setProjectDirty] = useState(false);
+  const [brandDirty, setBrandDirty] = useState(false);
+  const hasUnsavedWork = projectDirty || brandDirty;
+  // Numéros de génération : un rechargement plus ancien qui termine en dernier n'écrase jamais l'état plus récent.
+  const refreshSeq = useRef(0);
+  const kitsSeq = useRef(0);
   const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
   const imageUrlRef = useRef("");
   const notificationTimer = useRef<number | null>(null);
@@ -176,13 +181,16 @@ export default function App() {
     };
   }, []);
   const reloadKits = async (activeScope: ActiveScope | null) => {
+    const seq = ++kitsSeq.current;
     const records = await brandKitRepository.list();
+    if (seq !== kitsSeq.current) return;
     const entries = records.map((item) => ({ kit: item.content, brandId: item.brandId || "" }));
     setKitEntries(entries);
     const visible = entries.filter((entry) => entry.brandId === activeScope?.brandId).map((entry) => entry.kit);
     if (visible.length) setBrandKit((current) => visible.find((item) => item.id === current.id) || visible[0]);
   };
-  const refreshData = async () => {
+  const refreshData = async (): Promise<ActiveScope | null | undefined> => {
+    const seq = ++refreshSeq.current;
     await ensurePortfolio();
     const nextPortfolio = await loadPortfolio();
     const nextScope = await loadActiveScope(nextPortfolio);
@@ -191,24 +199,43 @@ export default function App() {
       db.exports.orderBy("exportedAt").reverse().toArray(),
       db.batches.orderBy("finishedAt").reverse().toArray(),
     ]);
+    if (seq !== refreshSeq.current) return undefined;
     setPortfolio(nextPortfolio);
     setScope(nextScope);
     await reloadKits(nextScope);
     setProjects(nextProjects);
     setExports(nextExports);
     setBatches(nextBatches);
+    return nextScope;
   };
+  /** Vide l'éditeur (projet, image, modifications) pour qu'aucun contenu d'une marque ne passe dans une autre. */
+  const resetEditor = () => {
+    setCurrentProjectId(undefined);
+    setProjectDirty(false);
+    setBrandDirty(false);
+    setBrandSaveStatus("idle");
+    if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
+    imageUrlRef.current = "";
+    setImageUrl("");
+    setImageFile(null);
+  };
+  const confirmLeaveScope = () => !hasUnsavedWork || window.confirm("Changer de marque et abandonner les modifications non enregistrées (visuel ou Brand Kit) ?");
   const changeScope = async (next: ActiveScope) => {
     if (next.clientId === scope?.clientId && next.brandId === scope?.brandId) return;
-    if (projectDirty && !window.confirm("Changer de marque et abandonner les modifications non enregistrées du visuel ?")) return;
+    if (!confirmLeaveScope()) return;
     try {
       await saveActiveScope(next);
-      setCurrentProjectId(undefined);
-      setProjectDirty(false);
+      resetEditor();
       await refreshData();
     } catch {
       showNotification("error", "Impossible de changer de marque. Réessayez.", true);
     }
+  };
+  /** Après une modification du portefeuille (archivage…), la marque active peut changer : l'éditeur est alors vidé. */
+  const onPortfolioChanged = async () => {
+    const previous = scope?.brandId;
+    const next = await refreshData();
+    if (next !== undefined && next?.brandId !== previous) resetEditor();
   };
   const openModule = (label: string) => {
     if (active === "Produits" && label !== "Produits" && projectDirty && !window.confirm("Abandonner les modifications non enregistrées du visuel ?")) return;
@@ -280,6 +307,7 @@ export default function App() {
   };
   const updateBrand = <K extends keyof BrandKit>(key: K, value: BrandKit[K]) => {
     setBrandSaveStatus("idle");
+    setBrandDirty(true);
     setBrandKit((kit) => ({ ...kit, [key]: value }));
   };
   const updateTemplate = <K extends keyof BrandKit["template"]>(key: K, value: BrandKit["template"][K]) => {
@@ -287,37 +315,19 @@ export default function App() {
     setProjectDirty(true);
     setBrandKit((kit) => normalizeBrandKit({ ...kit, template: { ...kit.template, [key]: value } }).brandKit);
   };
-  /** Enregistre la liste des Brand Kits de la marque active ; ceux des autres marques ne sont jamais touchés. */
-  const persistBrandKits = async (kits: BrandKit[]) => {
+  /** Enregistre des Brand Kits de la marque active ; ceux des autres marques ne sont jamais touchés. */
+  const persistBrandKits = async (upserts: BrandKit[], removeIds: string[] = []) => {
     if (!scope) throw new Error("Aucune marque active.");
-    const brandId = scope.brandId;
-    const now = new Date().toISOString();
-    await db.transaction("rw", db.brandKits, async () => {
-      const existing = new Map((await db.brandKits.toArray()).map((item) => [item.id, item]));
-      await db.brandKits.bulkPut(
-        kits.map((kit) => ({
-          id: kit.id,
-          version: 1 as const,
-          name: kit.brandName,
-          content: kit,
-          createdAt: existing.get(kit.id)?.createdAt || now,
-          updatedAt: now,
-          brandId: existing.get(kit.id)?.brandId || brandId,
-        })),
-      );
-      const removed = [...existing.values()].filter((item) => item.brandId === brandId && !kits.some((kit) => kit.id === item.id)).map((item) => item.id);
-      if (removed.length) await db.brandKits.bulkDelete(removed);
-    });
+    await saveBrandKitsForBrand(scope.brandId, upserts, removeIds);
     await reloadKits(scope);
   };
   const saveBrandKit = async () => {
     setBrandSaveStatus("saving");
     const normalized = normalizeBrandKit(brandKit).brandKit;
-    const exists = brandKits.some((kit) => kit.id === normalized.id);
-    const next = exists ? brandKits.map((kit) => (kit.id === normalized.id ? normalized : kit)) : [...brandKits, normalized];
     setBrandKit(normalized);
     try {
-      await persistBrandKits(next);
+      await persistBrandKits([normalized]);
+      setBrandDirty(false);
       setBrandSaveStatus("saved");
       showNotification("success", "Brand Kit sauvegardé dans IndexedDB.");
     } catch (error) {
@@ -328,14 +338,18 @@ export default function App() {
   const createBrandKit = () => setBrandKit({ ...DEFAULT_BRAND_KIT, id: crypto.randomUUID(), brandName: "Nouvelle marque", template: { ...DEFAULT_BRAND_KIT.template } });
   const duplicateBrandKit = (kit: BrandKit) => {
     const copy = { ...kit, id: crypto.randomUUID(), brandName: `${kit.brandName} — copie`, template: { ...kit.template } };
-    void persistBrandKits([...brandKits, copy]).then(() => showNotification("success", "Brand Kit dupliqué."));
+    void persistBrandKits([copy])
+      .then(() => showNotification("success", "Brand Kit dupliqué."))
+      .catch((error: unknown) => showNotification("error", error instanceof Error ? error.message : "Duplication impossible.", true));
     setBrandKit(copy);
   };
   const deleteBrandKit = (id: string) => {
     if (brandKits.length === 1) return showNotification("warning", "Au moins un Brand Kit doit rester disponible pour cette marque.", true);
     if (!window.confirm("Supprimer définitivement ce Brand Kit ?")) return showNotification("warning", "Suppression annulée.");
     const next = brandKits.filter((kit) => kit.id !== id);
-    void persistBrandKits(next).then(() => showNotification("success", "Brand Kit supprimé."));
+    void persistBrandKits([], [id])
+      .then(() => showNotification("success", "Brand Kit supprimé. Ses projets, exports et lots sont rattachés à un autre Brand Kit de la marque."))
+      .catch((error: unknown) => showNotification("error", error instanceof Error ? error.message : "Suppression impossible.", true));
     if (brandKit.id === id) setBrandKit(next[0]);
   };
   const downloadJson = (kit = brandKit, name = `${brandKit.brandName || "brand-kit"}.json`) => {
@@ -354,8 +368,9 @@ export default function App() {
       const result = validateBrandKitImport(parsed);
       if (!result) throw new Error("invalid-structure");
       let imported = result.brandKit;
-      if (brandKits.some((kit) => kit.id === imported.id)) imported = { ...imported, id: crypto.randomUUID(), brandName: `${imported.brandName} — importé` };
-      await persistBrandKits([...brandKits, imported]);
+      // L'identifiant est comparé à tous les Brand Kits de l'appareil, pas seulement à ceux de la marque active.
+      if (kitEntries.some((entry) => entry.kit.id === imported.id)) imported = { ...imported, id: crypto.randomUUID(), brandName: `${imported.brandName} — importé` };
+      await persistBrandKits([imported]);
       setBrandKit(imported);
       showNotification(
         result.repaired ? "warning" : "success",
@@ -1154,7 +1169,14 @@ export default function App() {
           ) : active === "Projets" ? (
             <ProjectsPage brandKitIds={visibleKitIds} onOpen={(project) => void openProject(project)} notify={showNotification} />
           ) : active === "Clients" ? (
-            <ClientsPage portfolio={portfolio} scope={scope} onChangeScope={(next) => void changeScope(next)} onChanged={refreshData} notify={showNotification} />
+            <ClientsPage
+              portfolio={portfolio}
+              scope={scope}
+              onChangeScope={(next) => void changeScope(next)}
+              onChanged={onPortfolioChanged}
+              confirmLeaveScope={confirmLeaveScope}
+              notify={showNotification}
+            />
           ) : active === "Exports" ? (
             <ExportsPage items={exports} />
           ) : active === "Historique" ? (
