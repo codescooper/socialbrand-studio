@@ -8,21 +8,47 @@ BASE=/opt/awema-socialbrand
 UPSTREAM=/opt/awema-cuniworld/supabase-upstream/docker
 B=$BASE/backend
 
+# Fichiers officiels Supabase (scripts d'initialisation de la base, routeur des fonctions) : copie du dépôt
+# supabase/supabase déjà présente sur le kvm4 pour Cuniworld. Sur une autre machine, cloner ce dépôt et
+# passer son dossier docker en second argument.
+UPSTREAM=${2:-$UPSTREAM}
+for required in "$UPSTREAM/volumes/db/roles.sql" "$UPSTREAM/volumes/functions/main/index.ts"; do
+  [ -f "$required" ] || { echo "Fichier Supabase officiel introuvable : $required (voir l'en-tête du script)" >&2; exit 1; }
+done
+
+# Même verrou que apply-migrations.sh : une installation ne chevauche jamais une migration.
+exec 9>/run/lock/awema-socialbrand.lock
+flock 9
+
 mkdir -p "$B/volumes/db" "$B/volumes/storage" "$B/volumes/functions" "$BASE/web" "$BASE/migrations"
 for f in realtime.sql webhooks.sql roles.sql jwt.sql _supabase.sql logs.sql pooler.sql; do
   [ -f "$B/volumes/db/$f" ] || cp "$UPSTREAM/volumes/db/$f" "$B/volumes/db/$f"
 done
 chmod 644 "$B"/volumes/db/*.sql
-rm -rf "$B/volumes/functions/main"
-cp -r "$UPSTREAM/volumes/functions/main" "$B/volumes/functions/main"
-cp "$UPSTREAM/volumes/functions/deno.jsonc" "$B/volumes/functions/deno.jsonc"
-rm -rf "$B/volumes/functions/business-workspaces" "$B/volumes/functions/_shared"
-cp -r "$SRC/supabase/functions/business-workspaces" "$SRC/supabase/functions/_shared" "$B/volumes/functions/"
-rm -f "$B/volumes/functions/_shared/"*.test.ts
-chmod -R a+rX "$B/volumes/functions"
-cp "$SRC/deploy/kvm4/compose.yaml" "$SRC/deploy/kvm4/nginx.conf" "$B/"
-chmod 644 "$B/compose.yaml" "$B/nginx.conf"
-cp "$SRC"/supabase/migrations/*.sql "$BASE/migrations/"
+# Fonctions : copie complète dans un dossier de préparation, puis remplacement dossier par dossier
+# (le dossier monté dans le conteneur reste le même ; une copie interrompue ne touche pas la version en service).
+F=$B/volumes/functions
+STAGE=$(mktemp -d "$F/.staging-XXXXXX")
+cp -r "$UPSTREAM/volumes/functions/main" "$STAGE/main"
+cp "$UPSTREAM/volumes/functions/deno.jsonc" "$STAGE/deno.jsonc"
+cp -r "$SRC/supabase/functions/business-workspaces" "$SRC/supabase/functions/_shared" "$STAGE/"
+rm -f "$STAGE/_shared/"*.test.ts
+chmod -R a+rX "$STAGE"
+for item in main business-workspaces _shared deno.jsonc; do
+  [ -e "$F/$item" ] && mv "$F/$item" "$STAGE/$item.old"
+  mv "$STAGE/$item" "$F/$item"
+done
+rm -rf "$STAGE"
+
+cp "$SRC/deploy/kvm4/compose.yaml" "$SRC/deploy/kvm4/nginx.conf" "$SRC/deploy/kvm4/security-headers.conf" "$B/"
+chmod 644 "$B/compose.yaml" "$B/nginx.conf" "$B/security-headers.conf"
+
+# Migrations : chaque fichier est écrit sous un nom temporaire puis renommé (jamais lu à moitié copié).
+for file in "$SRC"/supabase/migrations/*.sql; do
+  name=$(basename "$file")
+  cp "$file" "$BASE/migrations/.$name.tmp"
+  mv "$BASE/migrations/.$name.tmp" "$BASE/migrations/$name"
+done
 
 if [ ! -f "$B/.env" ]; then
   python3 - "$B/.env" <<'PY'
@@ -49,7 +75,7 @@ values = {
     "API_EXTERNAL_URL": site + "/backend/auth/v1",
     "SUPABASE_PUBLIC_URL": site + "/backend",
     "ADDITIONAL_REDIRECT_URLS": site + "/**,http://127.0.0.1:1420/**,https://codescooper.github.io/socialbrand-studio/**",
-    "ALLOWED_ORIGINS": site + ",http://127.0.0.1:1420",
+    "ALLOWED_ORIGINS": site + ",http://127.0.0.1:1420,https://codescooper.github.io",
     "DISABLE_SIGNUP": "false",
     # E-mails : à remplacer par un vrai SMTP (Resend) ; tant que ce n'est pas fait, les liens de connexion ne partent pas.
     "SMTP_ADMIN_EMAIL": "no-reply@awema.cloud",

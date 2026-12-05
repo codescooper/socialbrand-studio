@@ -43,7 +43,16 @@ ssh kvm4 'sudo sh /tmp/sbs-src/deploy/kvm4/apply-migrations.sh'
 ```
 
 Publication de l'application : construire avec les deux variables ci-dessus, copier `dist/` dans
-`web/releases/<horodatage>/`, puis `rsync -a --delete` vers `web/current/`.
+`web/releases/<horodatage>/`, puis :
+
+```sh
+R=/opt/awema-socialbrand/web/releases/<horodatage>
+# 1. Nouveaux fichiers versionnés d'abord, sans supprimer les anciens (une page déjà ouverte peut encore les demander)
+rsync -a "$R/assets/" /opt/awema-socialbrand/web/current/assets/
+# 2. Puis le reste (index.html, sw.js, manifeste), en gardant le dossier assets
+rsync -a --delete --exclude /assets/ "$R/" /opt/awema-socialbrand/web/current/
+# 3. Plus tard (après quelques jours), purger les fichiers de assets/ absents des deux dernières versions.
+```
 
 ## Restant à faire
 

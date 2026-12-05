@@ -176,6 +176,7 @@ services:
     depends_on: [auth, rest, storage, functions]
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./security-headers.conf:/etc/nginx/security-headers.conf:ro
       - ../web/current:/usr/share/nginx/html:ro
     networks: [default, coolify]
     healthcheck:
