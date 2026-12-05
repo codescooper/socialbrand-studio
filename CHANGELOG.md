@@ -12,6 +12,9 @@ Format inspiré de Keep a Changelog. Le projet suit le versionnage sémantique.
 - Invitations internes par jeton à usage unique (empreinte SHA-256 seule conservée, expiration à 7 jours, e-mail vérifié).
 - RPC de gestion des membres et des accès, journal d'activité réservé aux administrateurs.
 - Tests SQL d'isolation `supabase/tests/multi_clients.sql`.
+- Lot 6B — portefeuille local : clients et marques dans IndexedDB (schéma v3), sélecteur Client › Marque dans l'en-tête et page **Clients** (création, renommage, archivage, ajout de marques).
+- Brand Kits, projets, exports, lots et réseaux affichés uniquement pour la marque active ; les données existantes sont rattachées à « Mon entreprise › Ma marque ».
+- Sauvegardes : clients, marques et rattachements des Brand Kits inclus ; les anciennes sauvegardes restent compatibles.
 
 ## [0.4.0] - 2026-07-15
 

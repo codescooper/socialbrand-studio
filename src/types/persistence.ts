@@ -1,10 +1,12 @@
 import type { BrandKit } from "./brandKit";
 import type { ExportType } from "../services/visualRenderer";
+import type { BrandRecord, ClientRecord } from "./portfolio";
 import type { SocialAccountRecord, SocialMetricSnapshotRecord, SocialPostMetricSnapshotRecord, SocialPostRecord } from "./social";
 
 export const CONTENT_VERSION = 1;
 export type PersistedStatus = "success" | "failed" | "cancelled";
-export type BrandKitRecord = { id: string; version: 1; name: string; content: BrandKit; createdAt: string; updatedAt: string };
+/** `brandId` rattache le Brand Kit à une marque locale ; absent dans les données antérieures au Lot 6B. */
+export type BrandKitRecord = { id: string; version: 1; name: string; content: BrandKit; createdAt: string; updatedAt: string; brandId?: string };
 export type AssetRecord = { id: string; type: "source" | "thumbnail" | "export"; name: string; blob: Blob; size: number; mimeType: string; createdAt: string; lastUsedAt: string };
 export type ProjectRecord = {
   id: string;
@@ -54,6 +56,8 @@ export type BatchHistoryRecord = {
 };
 export type AppSettingRecord = { key: string; value: unknown; updatedAt: string };
 export type BackupData = {
+  clients: ClientRecord[];
+  brands: BrandRecord[];
   brandKits: BrandKitRecord[];
   projects: ProjectRecord[];
   exports: ExportRecord[];

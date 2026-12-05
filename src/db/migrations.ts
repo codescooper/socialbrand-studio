@@ -2,6 +2,7 @@ import { DEFAULT_BRAND_KIT } from "../constants/brandKitDefaults";
 import { validateBrandKitImport } from "../services/brandKitValidation";
 import type { BrandKit } from "../types/brandKit";
 import type { BrandKitRecord } from "../types/persistence";
+import { ensurePortfolio } from "../features/portfolio/portfolioService";
 import { db } from "./database";
 
 export type MigrationReport = { migrated: number; repaired: number; ignored: number };
@@ -65,5 +66,6 @@ export async function initializePersistence(storage: Pick<Storage, "getItem" | "
     }
     if ((await db.brandKits.count()) === 0) await db.brandKits.add(record({ ...DEFAULT_BRAND_KIT, template: { ...DEFAULT_BRAND_KIT.template } }));
   });
+  await ensurePortfolio();
   return report;
 }

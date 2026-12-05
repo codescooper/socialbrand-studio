@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { AppSettingRecord, AssetRecord, BatchHistoryRecord, BrandKitRecord, ExportRecord, ProjectRecord } from "../types/persistence";
+import type { BrandRecord, ClientRecord } from "../types/portfolio";
 import type { SocialAccountRecord, SocialMetricSnapshotRecord, SocialPostMetricSnapshotRecord, SocialPostRecord } from "../types/social";
 
 export class SocialBrandDatabase extends Dexie {
@@ -13,6 +14,8 @@ export class SocialBrandDatabase extends Dexie {
   socialMetricSnapshots!: EntityTable<SocialMetricSnapshotRecord, "id">;
   socialPosts!: EntityTable<SocialPostRecord, "id">;
   socialPostMetricSnapshots!: EntityTable<SocialPostMetricSnapshotRecord, "id">;
+  clients!: EntityTable<ClientRecord, "id">;
+  brands!: EntityTable<BrandRecord, "id">;
   constructor(name = "socialbrand-studio") {
     super(name);
     this.version(1).stores({
@@ -34,6 +37,13 @@ export class SocialBrandDatabase extends Dexie {
       socialMetricSnapshots: "id, socialAccountId, capturedAt, periodStart, periodEnd, [socialAccountId+capturedAt]",
       socialPosts: "id, socialAccountId, externalPostId, platform, publishedAt, fetchedAt, &[socialAccountId+externalPostId]",
       socialPostMetricSnapshots: "id, socialPostId, capturedAt, [socialPostId+capturedAt]",
+    });
+    // Lot 6B : portefeuille local Client › Marque. Le rattachement des Brand Kits existants
+    // est fait par ensurePortfolio(), qui s'applique aussi aux sauvegardes restaurées.
+    this.version(3).stores({
+      clients: "id, name, status, updatedAt",
+      brands: "id, clientId, name, updatedAt",
+      brandKits: "id, name, updatedAt, brandId",
     });
   }
 }

@@ -5,6 +5,8 @@ import { APP_VERSION } from "../../services/appSettings";
 import type { BackupData, BackupManifest } from "../../types/persistence";
 
 const JSON_FILES: Record<Exclude<keyof BackupData, "assets">, string> = {
+  clients: "data/clients.json",
+  brands: "data/brands.json",
   brandKits: "data/brand-kits.json",
   projects: "data/projects.json",
   exports: "data/exports.json",
@@ -18,6 +20,8 @@ const JSON_FILES: Record<Exclude<keyof BackupData, "assets">, string> = {
 const LEGACY_REQUIRED = new Set<keyof typeof JSON_FILES>(["brandKits", "projects", "exports", "batches", "settings"]);
 export async function readAllData(): Promise<BackupData> {
   return {
+    clients: await db.clients.toArray(),
+    brands: await db.brands.toArray(),
     brandKits: await db.brandKits.toArray(),
     projects: await db.projects.toArray(),
     exports: await db.exports.toArray(),
@@ -43,6 +47,8 @@ export async function exportBackup() {
     createdAt: new Date().toISOString(),
     appVersion: APP_VERSION,
     counts: {
+      clients: data.clients.length,
+      brands: data.brands.length,
       brandKits: data.brandKits.length,
       projects: data.projects.length,
       exports: data.exports.length,
@@ -98,10 +104,25 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
   try {
     await db.transaction(
       "rw",
-      [db.brandKits, db.projects, db.exports, db.batches, db.settings, db.assets, db.socialAccounts, db.socialMetricSnapshots, db.socialPosts, db.socialPostMetricSnapshots],
+      [
+        db.clients,
+        db.brands,
+        db.brandKits,
+        db.projects,
+        db.exports,
+        db.batches,
+        db.settings,
+        db.assets,
+        db.socialAccounts,
+        db.socialMetricSnapshots,
+        db.socialPosts,
+        db.socialPostMetricSnapshots,
+      ],
       async () => {
         if (mode === "replace")
           await Promise.all([
+            db.clients.clear(),
+            db.brands.clear(),
             db.brandKits.clear(),
             db.projects.clear(),
             db.exports.clear(),
@@ -114,6 +135,29 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
             db.socialPostMetricSnapshots.clear(),
           ]);
         const choose = async (table: { get(id: string): Promise<unknown> }, id: string) => (mode === "merge" && (await table.get(id)) ? crypto.randomUUID() : id);
+        for (const item of data.clients) {
+          const existing = mode === "merge" ? await db.clients.get(item.id) : undefined;
+          if (existing && existing.name === item.name) {
+            remap.set(item.id, existing.id);
+            continue;
+          }
+          const id = await choose(db.clients, item.id);
+          remap.set(item.id, id);
+          await db.clients.put({ ...item, id });
+          imported++;
+        }
+        for (const item of data.brands) {
+          const clientId = remap.get(item.clientId) || item.clientId;
+          const existing = mode === "merge" ? await db.brands.get(item.id) : undefined;
+          if (existing && existing.name === item.name && existing.clientId === clientId) {
+            remap.set(item.id, existing.id);
+            continue;
+          }
+          const id = await choose(db.brands, item.id);
+          remap.set(item.id, id);
+          await db.brands.put({ ...item, id, clientId });
+          imported++;
+        }
         for (const item of data.brandKits) {
           const existing = mode === "merge" ? await db.brandKits.get(item.id) : undefined;
           if (existing && JSON.stringify(existing.content) === JSON.stringify(item.content)) {
@@ -122,7 +166,7 @@ export async function importBackup(file: File, mode: "merge" | "replace") {
           }
           const id = await choose(db.brandKits, item.id);
           remap.set(item.id, id);
-          await db.brandKits.put({ ...item, id, content: { ...item.content, id } });
+          await db.brandKits.put({ ...item, id, content: { ...item.content, id }, brandId: item.brandId && (remap.get(item.brandId) || item.brandId) });
           imported++;
         }
         for (const item of data.assets) {
