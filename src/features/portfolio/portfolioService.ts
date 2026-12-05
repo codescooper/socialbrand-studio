@@ -155,6 +155,53 @@ export function renameBrand(brandId: string, value: string) {
   });
 }
 
+/**
+ * Enregistre des Brand Kits d'une marque par opérations explicites (ajout/modification puis suppression),
+ * sans jamais réécrire la liste complète : un onglet resté ouvert ne peut pas effacer un kit ajouté ailleurs.
+ * Un kit appartenant à une autre marque n'est jamais écrasé. Les projets, exports, lots et comptes sociaux
+ * d'un kit supprimé sont rattachés à un kit restant de la même marque pour rester visibles.
+ * `expectedExistingIds` : kits déjà connus de l'appelant ; s'ils ont disparu entre-temps, l'enregistrement est refusé.
+ */
+export function saveBrandKitsForBrand(brandId: string, upserts: BrandKit[], removeIds: string[] = [], expectedExistingIds: string[] = []) {
+  return write(async () => {
+    const now = new Date().toISOString();
+    await db.transaction("rw", [db.brands, db.brandKits, db.projects, db.exports, db.batches, db.socialAccounts], async () => {
+      if (!(await db.brands.get(brandId))) throw new PortfolioError("Marque introuvable.");
+      for (const kit of upserts) {
+        const existing = await db.brandKits.get(kit.id);
+        if (!existing && expectedExistingIds.includes(kit.id))
+          throw new PortfolioError("Ce Brand Kit a été supprimé depuis un autre onglet. Rechargez la page avant de l’enregistrer.");
+        if (existing?.brandId && existing.brandId !== brandId) throw new PortfolioError("Ce Brand Kit appartient à une autre marque. Il n’a pas été modifié.");
+        await db.brandKits.put({ id: kit.id, version: 1, name: kit.brandName, content: kit, createdAt: existing?.createdAt || now, updatedAt: now, brandId });
+      }
+      const removable = (await db.brandKits.bulkGet(removeIds)).filter((item) => item?.brandId === brandId).map((item) => item!.id);
+      if (!removable.length) return;
+      const remaining = (await db.brandKits.where("brandId").equals(brandId).toArray()).filter((item) => !removable.includes(item.id));
+      if (!remaining.length) throw new PortfolioError("Au moins un Brand Kit doit rester disponible pour cette marque.");
+      const fallbackId = remaining.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0].id;
+      const removed = new Set(removable);
+      // Un compte social ne peut pas être déplacé si le kit restant a déjà un compte sur la même plateforme :
+      // on refuse la suppression plutôt que de rendre ce compte et son historique invisibles.
+      const accounts = await db.socialAccounts.where("brandKitId").anyOf(removable).toArray();
+      for (const account of accounts) {
+        if (await db.socialAccounts.where("[brandKitId+platform]").equals([fallbackId, account.platform]).first())
+          throw new PortfolioError(
+            `Le Brand Kit restant a déjà un compte ${account.platform}. Supprimez ou déplacez d’abord le compte « ${account.displayName} » avant de supprimer ce Brand Kit.`,
+          );
+      }
+      await db.projects.where("brandKitId").anyOf(removable).modify({ brandKitId: fallbackId });
+      await db.exports.filter((item) => removed.has(item.brandKitId)).modify({ brandKitId: fallbackId });
+      await db.batches
+        .filter((item) => removed.has(item.parameters.brandKitId))
+        .modify((item) => {
+          item.parameters = { ...item.parameters, brandKitId: fallbackId };
+        });
+      for (const account of accounts) await db.socialAccounts.update(account.id, { brandKitId: fallbackId, updatedAt: now });
+      await db.brandKits.bulkDelete(removable);
+    });
+  });
+}
+
 /** Archive ou réactive un client. Ses données restent sur l'appareil ; le dernier client actif ne peut pas être archivé. */
 export function setClientStatus(clientId: string, status: ClientStatus) {
   return write(async () => {

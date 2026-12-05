@@ -97,18 +97,22 @@ function InlineRename({ value, label, onSave }: { value: string; label: string; 
 
 function AddBrandForm({ client, onCreate }: { client: ClientRecord; onCreate: (clientId: string, name: string) => Promise<void> }) {
   const [name, setName] = useState("");
+  const [pending, setPending] = useState(false);
   return (
     <form
       className="inline-form"
       onSubmit={(event) => {
         event.preventDefault();
+        if (pending) return;
+        setPending(true);
         void onCreate(client.id, name)
           .then(() => setName(""))
-          .catch(() => undefined);
+          .catch(() => undefined)
+          .finally(() => setPending(false));
       }}
     >
       <input aria-label={`Nouvelle marque pour ${client.name}`} placeholder="Nouvelle marque…" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
-      <button type="submit" disabled={!name.trim()}>
+      <button type="submit" disabled={!name.trim() || pending}>
         <Plus size={14} />
         Ajouter
       </button>
@@ -121,16 +125,20 @@ export function ClientsPage({
   scope,
   onChangeScope,
   onChanged,
+  confirmLeaveScope,
   notify,
 }: {
   portfolio: Portfolio;
   scope: ActiveScope | null;
   onChangeScope: (scope: ActiveScope) => void;
   onChanged: () => Promise<void>;
+  /** Demande confirmation si des modifications non enregistrées seraient perdues en quittant la marque active. */
+  confirmLeaveScope: () => boolean;
   notify: Notify;
 }) {
   const [clientName, setClientName] = useState("");
   const [brandName, setBrandName] = useState("");
+  const [creating, setCreating] = useState(false);
   const active = portfolio.clients.filter((client) => client.status === "active");
   const archived = portfolio.clients.filter((client) => client.status === "archived");
 
@@ -146,10 +154,14 @@ export function ClientsPage({
   };
   const addClient = async (event: FormEvent) => {
     event.preventDefault();
+    if (creating) return;
+    setCreating(true);
     let created: ActiveScope | undefined;
     await run(async () => {
       created = await createClient(clientName, brandName.trim() || clientName);
-    }, "Client créé avec sa première marque et un Brand Kit de départ.").catch(() => undefined);
+    }, "Client créé avec sa première marque et un Brand Kit de départ.")
+      .catch(() => undefined)
+      .finally(() => setCreating(false));
     if (created) {
       setClientName("");
       setBrandName("");
@@ -203,7 +215,7 @@ export function ClientsPage({
           <span>Première marque (facultatif)</span>
           <input value={brandName} maxLength={100} placeholder="Même nom que le client" onChange={(event) => setBrandName(event.target.value)} />
         </label>
-        <button className="primary" type="submit" disabled={!clientName.trim()}>
+        <button className="primary" type="submit" disabled={!clientName.trim() || creating}>
           <Plus size={16} />
           Créer le client
         </button>
@@ -221,6 +233,7 @@ export function ClientsPage({
                 aria-label={`Archiver ${client.name}`}
                 title="Archiver (les données restent sur l’appareil)"
                 onClick={() => {
+                  if (scope?.clientId === client.id && !confirmLeaveScope()) return;
                   if (window.confirm(`Archiver « ${client.name} » ? Ses marques et données restent sur l’appareil et peuvent être réactivées.`))
                     void run(() => setClientStatus(client.id, "archived"), "Client archivé.").catch(() => undefined);
                 }}
