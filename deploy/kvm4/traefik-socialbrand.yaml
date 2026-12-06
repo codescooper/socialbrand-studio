@@ -1,0 +1,30 @@
+http:
+  routers:
+    socialbrand-http:
+      rule: Host(`socialbrand.awema.cloud`)
+      entryPoints: [http]
+      priority: 70
+      service: socialbrand-web
+      middlewares: [socialbrand-https]
+    socialbrand-https:
+      rule: Host(`socialbrand.awema.cloud`)
+      entryPoints: [https]
+      priority: 70
+      service: socialbrand-web
+      middlewares: [socialbrand-headers]
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    socialbrand-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+    socialbrand-headers:
+      headers:
+        stsSeconds: 31536000
+        stsIncludeSubdomains: false
+  services:
+    socialbrand-web:
+      loadBalancer:
+        servers:
+          - url: http://socialbrand-web:8080
