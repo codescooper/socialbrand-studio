@@ -1,0 +1,18 @@
+[Unit]
+Description=SocialBrand Studio - sauvegarde nocturne (base, stockage, configuration ; copie R2 chiffrée)
+Documentation=https://github.com/codescooper/socialbrand-studio/blob/master/deploy/kvm4/README.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/awema-socialbrand/bin/backup.sh
+# Réglages facultatifs (SOCIALBRAND_BACKUP_KEEP_DAYS, SOCIALBRAND_BACKUP_OFFSITE=off, ...)
+EnvironmentFile=-/opt/awema-socialbrand/backup.env
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=read-only
