@@ -1,0 +1,10 @@
+[Unit]
+Description=SocialBrand Studio - sauvegarde chaque nuit à 02:45 UTC (heure d'Abidjan)
+
+[Timer]
+OnCalendar=*-*-* 02:45:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
