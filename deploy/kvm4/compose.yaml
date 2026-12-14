@@ -79,6 +79,7 @@ services:
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /backend/auth/v1/verify
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Votre lien de connexion SocialBrand Studio"
       GOTRUE_RATE_LIMIT_EMAIL_SENT: "30"
+      GOTRUE_MAILER_EXTERNAL_HOSTS: socialbrand.awema.cloud
     security_opt: [no-new-privileges:true]
     mem_limit: 256m
 

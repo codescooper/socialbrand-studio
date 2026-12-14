@@ -77,9 +77,9 @@ values = {
     "ADDITIONAL_REDIRECT_URLS": site + "/**,http://127.0.0.1:1420/**,https://codescooper.github.io/socialbrand-studio/**",
     "ALLOWED_ORIGINS": site + ",http://127.0.0.1:1420,https://codescooper.github.io",
     "DISABLE_SIGNUP": "false",
-    # E-mails : à remplacer par un vrai SMTP (Resend) ; tant que ce n'est pas fait, les liens de connexion ne partent pas.
+    # E-mails : Resend (domaine awema.cloud vérifié). Mettre dans SMTP_PASS une clé Resend « sending access » limitée à awema.cloud.
     "SMTP_ADMIN_EMAIL": "no-reply@awema.cloud",
-    "SMTP_HOST": "smtp.invalid",
+    "SMTP_HOST": "smtp.resend.com",
     "SMTP_PORT": "587",
     "SMTP_USER": "resend",
     "SMTP_PASS": "a-configurer",

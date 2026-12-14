@@ -54,8 +54,13 @@ rsync -a --delete --exclude /assets/ "$R/" /opt/awema-socialbrand/web/current/
 # 3. Plus tard (après quelques jours), purger les fichiers de assets/ absents des deux dernières versions.
 ```
 
+## E-mails
+
+Liens de connexion envoyés par Resend depuis `no-reply@awema.cloud` (domaine vérifié le 14 décembre 2026,
+enregistrements `resend._domainkey`, `send`, `rsend`). Clé dédiée `socialbrand-studio-smtp`, limitée à l'envoi
+depuis awema.cloud, rangée dans `SMTP_PASS` du `.env` serveur.
+
 ## Restant à faire
 
-- **E-mails de connexion** : le `.env` contient un SMTP factice (`smtp.invalid`) ; les liens magiques ne partent pas
-  tant qu'un vrai SMTP (Resend avec un domaine vérifié) n'est pas renseigné (`SMTP_*`), puis `up -d auth`.
 - Sauvegarde nocturne de la base et du stockage (modèle : `/opt/awema-cuniworld/backend/backup.sh`).
+- Décider du sort de GitHub Pages (pointe encore sur l'ancien Supabase.com en pause).
