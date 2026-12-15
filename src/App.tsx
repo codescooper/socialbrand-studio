@@ -32,6 +32,7 @@ import type { ChangeEvent, DragEvent, PointerEvent } from "react";
 import { Notifications } from "./components/Notifications";
 import { Onboarding } from "./components/Onboarding";
 import { PwaStatus } from "./components/PwaStatus";
+import { VisualCanvas } from "./components/VisualCanvas";
 import { BatchPage } from "./features/batch/BatchPage";
 import { ExportsPage, HistoryPage, ProjectsPage, StoragePage } from "./features/library/LibraryPages";
 import { HelpPage } from "./features/help/HelpPage";
@@ -40,12 +41,13 @@ import { saveProject } from "./features/projects/projectService";
 import { db } from "./db/database";
 import { initializePersistence } from "./db/migrations";
 import { brandKitRepository } from "./db/repositories";
-import { DEFAULT_BRAND_KIT, TEMPLATE_LIMITS } from "./constants/brandKitDefaults";
+import { BRAND_ANCHORS, DEFAULT_BRAND_KIT, TEMPLATE_LIMITS, TEMPLATE_STYLES } from "./constants/brandKitDefaults";
+import { getSafeZone } from "./constants/safeZones";
 import { SOCIAL_FORMATS } from "./constants/socialFormats";
 import { normalizeBrandKit, validateBrandKitImport } from "./services/brandKitValidation";
 import { renderVisualBlob } from "./services/visualRenderer";
 import type { ExportType } from "./services/visualRenderer";
-import type { BrandKit } from "./types/brandKit";
+import type { BrandAnchor, BrandKit, TemplateStyle } from "./types/brandKit";
 import type { AppNotification, NotificationLevel } from "./types/notification";
 import type { BatchHistoryRecord, ExportRecord, ProjectRecord } from "./types/persistence";
 import { buildExportFilename, resetFileInput, validateImageFile } from "./utils/files";
@@ -132,6 +134,7 @@ export default function App() {
   const [currentProjectId, setCurrentProjectId] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const [socialPreview, setSocialPreview] = useState("instagram_post");
+  const [showGuides, setShowGuides] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportType, setExportType] = useState<ExportType>("png");
@@ -443,6 +446,7 @@ export default function App() {
       updateTemplate("imageY", dragStart.current.py + ((e.clientY - dragStart.current.y) / rect.height) * 100);
     }
   };
+  const manualOnly = brandKit.template.style === "manuel" ? undefined : "is-hidden";
   const resetView = () => {
     updateTemplate("imageZoom", 1);
     updateTemplate("imageX", 0);
@@ -469,9 +473,16 @@ export default function App() {
       image.src = imageUrl;
       await image.decode();
       let logoIgnored = false;
-      const blob = await renderVisualBlob(image, brandKit, exportType, jpgQuality, () => {
-        logoIgnored = true;
-      });
+      const blob = await renderVisualBlob(
+        image,
+        brandKit,
+        exportType,
+        jpgQuality,
+        () => {
+          logoIgnored = true;
+        },
+        { formatKey: socialPreview },
+      );
       const format = SOCIAL_FORMATS[socialPreview]?.label || `${brandKit.template.outputWidth}x${brandKit.template.outputHeight}`;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -551,7 +562,8 @@ export default function App() {
     await loadImage(file);
     // La marque a changé pendant le chargement : le projet de l'ancienne marque n'est pas restauré.
     if (token !== scopeToken.current) return;
-    setBrandKit({ ...kit, template: project.renderSettings });
+    // Un projet enregistré avant les modèles adaptatifs n'a pas les nouveaux réglages : la normalisation les complète.
+    setBrandKit(normalizeBrandKit({ ...kit, template: project.renderSettings }).brandKit);
     setSocialPreview(project.socialFormat);
     setExportType(project.exportFormat);
     setJpgQuality(project.jpgQuality);
@@ -832,8 +844,21 @@ export default function App() {
                     <div className="rule-list">
                       <label>
                         <div>
+                          <b>Modèle</b>
+                          <small>{TEMPLATE_STYLES[brandKit.template.style].description}</small>
+                        </div>
+                        <select aria-label="Modèle du Brand Kit" value={brandKit.template.style} onChange={(e) => updateTemplate("style", e.target.value as TemplateStyle)}>
+                          {Object.entries(TEMPLATE_STYLES).map(([key, item]) => (
+                            <option value={key} key={key}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <div>
                           <b>Afficher le logo</b>
-                          <small>Place le logo dans le bandeau inférieur.</small>
+                          <small>Le logo suit automatiquement la mise en page du modèle.</small>
                         </div>
                         <input type="checkbox" checked={brandKit.template.showLogo} onChange={(e) => updateTemplate("showLogo", e.target.checked)} />
                       </label>
@@ -843,6 +868,20 @@ export default function App() {
                           <small>Ajoute téléphone et site web.</small>
                         </div>
                         <input type="checkbox" checked={brandKit.template.showContact} onChange={(e) => updateTemplate("showContact", e.target.checked)} />
+                      </label>
+                      <label>
+                        <div>
+                          <b>Afficher le slogan</b>
+                          <small>Ajoute le slogan sous le nom de la marque.</small>
+                        </div>
+                        <input type="checkbox" checked={brandKit.template.showSlogan} onChange={(e) => updateTemplate("showSlogan", e.target.checked)} />
+                      </label>
+                      <label>
+                        <div>
+                          <b>Zones de sécurité</b>
+                          <small>Garde la marque hors des zones masquées par l’interface des réseaux.</small>
+                        </div>
+                        <input type="checkbox" checked={brandKit.template.safeZones} onChange={(e) => updateTemplate("safeZones", e.target.checked)} />
                       </label>
                       <label className="range-rule">
                         <div>
@@ -856,28 +895,14 @@ export default function App() {
                 </div>
                 <aside className="brand-preview">
                   <span className="eyebrow dark-label">APERÇU DU TEMPLATE</span>
-                  <div className="brand-mock" style={{ background: brandKit.secondaryColor }}>
-                    <div className="mock-product">
-                      <Bee small />
-                    </div>
-                    <div className="mock-footer" style={{ background: brandKit.primaryColor, color: brandKit.textColor, height: `${brandKit.template.footerHeight}%` }}>
-                      {brandKit.template.showLogo && (
-                        <div className="mock-brand">
-                          {brandKit.logo ? <img src={brandKit.logo} alt={`Logo de ${brandKit.brandName}`} /> : <Hexagon fill={brandKit.textColor} />}
-                          <b>{brandKit.brandName}</b>
-                        </div>
-                      )}
-                      {brandKit.template.showContact && (
-                        <small>
-                          {brandKit.contact}
-                          <br />
-                          {brandKit.website}
-                        </small>
-                      )}
-                    </div>
-                  </div>
-                  <h3>Template Basic</h3>
-                  <p>Logo et contacts placés automatiquement en bas de l’image.</p>
+                  <VisualCanvas
+                    className="brand-mock"
+                    brandKit={brandKit}
+                    label={`Aperçu du modèle ${TEMPLATE_STYLES[brandKit.template.style].label}`}
+                    style={{ aspectRatio: `${brandKit.template.outputWidth} / ${brandKit.template.outputHeight}` }}
+                  />
+                  <h3>Modèle {TEMPLATE_STYLES[brandKit.template.style].label}</h3>
+                  <p>{TEMPLATE_STYLES[brandKit.template.style].description}</p>
                   <button className="outline wide" onClick={() => downloadJson()}>
                     <Download size={17} />
                     Exporter ce Brand Kit
@@ -931,14 +956,20 @@ export default function App() {
                     <div className="viewer-toolbar">
                       <div>
                         <Move size={15} />
-                        <span>Glissez l’image pour ajuster son cadrage</span>
+                        <span>Glissez l’image : elle reste entière et se déplace librement</span>
                       </div>
                       <div>
-                        <button aria-label="Réduire le zoom" onClick={() => updateTemplate("imageZoom", Math.max(0.5, brandKit.template.imageZoom - 0.1))}>
+                        <button
+                          aria-label="Réduire le zoom"
+                          onClick={() => updateTemplate("imageZoom", Math.max(TEMPLATE_LIMITS.imageZoom.min, brandKit.template.imageZoom - 0.1))}
+                        >
                           <Minus size={16} />
                         </button>
                         <span>{Math.round(brandKit.template.imageZoom * 100)}%</span>
-                        <button aria-label="Augmenter le zoom" onClick={() => updateTemplate("imageZoom", Math.min(3, brandKit.template.imageZoom + 0.1))}>
+                        <button
+                          aria-label="Augmenter le zoom"
+                          onClick={() => updateTemplate("imageZoom", Math.min(TEMPLATE_LIMITS.imageZoom.max, brandKit.template.imageZoom + 0.1))}
+                        >
                           <ZoomIn size={16} />
                         </button>
                         <button aria-label="Réinitialiser le cadrage" onClick={resetView}>
@@ -946,56 +977,23 @@ export default function App() {
                         </button>
                       </div>
                     </div>
-                    <div
+                    <VisualCanvas
                       className={`preview-canvas adaptive-canvas ${dragging ? "dragging" : ""}`}
+                      brandKit={brandKit}
+                      imageUrl={imageUrl}
+                      formatKey={socialPreview}
+                      showGuides={showGuides}
+                      dragging={dragging}
+                      label="Aperçu du visuel, glissez pour déplacer l’image"
                       style={{
                         aspectRatio: `${brandKit.template.outputWidth} / ${brandKit.template.outputHeight}`,
                         width: `min(100%, ${Math.round((660 * brandKit.template.outputWidth) / brandKit.template.outputHeight)}px)`,
-                        backgroundColor: brandKit.secondaryColor,
                       }}
                       onPointerDown={onPointerDown}
                       onPointerMove={onPointerMove}
                       onPointerUp={() => setDragging(false)}
                       onPointerCancel={() => setDragging(false)}
-                    >
-                      <img
-                        src={imageUrl}
-                        alt="Produit importé"
-                        draggable={false}
-                        style={{
-                          objectFit: brandKit.template.imageFit,
-                          transform: `translate(${brandKit.template.imageX}%, ${brandKit.template.imageY}%) scale(${brandKit.template.imageZoom})`,
-                        }}
-                      />
-                      <div className="live-footer" style={{ background: brandKit.primaryColor, height: `${brandKit.template.footerHeight}%` }} />
-                      {brandKit.template.showLogo && brandKit.logo && (
-                        <img
-                          className="overlay-logo"
-                          src={brandKit.logo}
-                          alt=""
-                          style={{ left: `${brandKit.template.logoX}%`, top: `${brandKit.template.logoY}%`, width: `${brandKit.template.logoSize}%` }}
-                        />
-                      )}
-                      <b
-                        className="overlay-name"
-                        style={{ left: `${brandKit.template.nameX}%`, top: `${brandKit.template.nameY}%`, color: brandKit.textColor, fontSize: `${brandKit.template.nameSize}cqw` }}
-                      >
-                        {brandKit.brandName}
-                      </b>
-                      {brandKit.template.showContact && (
-                        <span
-                          className="overlay-contact"
-                          style={{
-                            left: `${brandKit.template.contactX}%`,
-                            top: `${brandKit.template.contactY}%`,
-                            color: brandKit.textColor,
-                            fontSize: `${brandKit.template.contactSize}cqw`,
-                          }}
-                        >
-                          {brandKit.contact} • {brandKit.website}
-                        </span>
-                      )}
-                    </div>
+                    />
                     <div className="file-meta">
                       <div className="file-type">
                         <Image size={20} />
@@ -1087,6 +1085,63 @@ export default function App() {
                           />
                         </label>
                       </div>
+                      <div className="control-group model-group">
+                        <b>Modèle créatif</b>
+                        <div className="style-picker" role="radiogroup" aria-label="Modèle créatif">
+                          {Object.entries(TEMPLATE_STYLES).map(([key, item]) => (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={brandKit.template.style === key}
+                              className={brandKit.template.style === key ? "selected" : ""}
+                              title={item.description}
+                              key={key}
+                              onClick={() => updateTemplate("style", key as TemplateStyle)}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                        <small className="control-hint">{TEMPLATE_STYLES[brandKit.template.style].description}</small>
+                        {brandKit.template.style !== "manuel" && (
+                          <label>
+                            <span>Emplacement de la marque</span>
+                            <select value={brandKit.template.anchor} onChange={(e) => updateTemplate("anchor", e.target.value as BrandAnchor)}>
+                              {Object.entries(BRAND_ANCHORS).map(([key, text]) => (
+                                <option value={key} key={key}>
+                                  {text}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {brandKit.template.style !== "manuel" && (
+                          <label>
+                            <span>Accroche (facultative)</span>
+                            <input
+                              type="text"
+                              maxLength={TEMPLATE_LIMITS.headline.max}
+                              placeholder="Ex. : Nouvelle collection disponible"
+                              value={brandKit.template.headline}
+                              onChange={(e) => updateTemplate("headline", e.target.value)}
+                            />
+                          </label>
+                        )}
+                        {brandKit.template.style !== "manuel" && (
+                          <label className="check-control">
+                            <input type="checkbox" checked={brandKit.template.showSlogan} onChange={(e) => updateTemplate("showSlogan", e.target.checked)} />
+                            <span>Afficher le slogan</span>
+                          </label>
+                        )}
+                        <label className="check-control">
+                          <input type="checkbox" checked={brandKit.template.safeZones} onChange={(e) => updateTemplate("safeZones", e.target.checked)} />
+                          <span>Respecter les zones de sécurité — {getSafeZone(brandKit.template.outputWidth, brandKit.template.outputHeight, socialPreview).label}</span>
+                        </label>
+                        <label className="check-control">
+                          <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} />
+                          <span>Montrer les zones masquées par le réseau (aperçu seulement)</span>
+                        </label>
+                      </div>
                       <div className="two-controls">
                         <label>
                           <span>Ajustement</span>
@@ -1102,11 +1157,11 @@ export default function App() {
                       </div>
                       <div className="control-group">
                         <b>Logo</b>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position X</span>
                           <input type="range" min="0" max="80" value={brandKit.template.logoX} onChange={(e) => updateTemplate("logoX", Number(e.target.value))} />
                         </label>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position Y</span>
                           <input type="range" min="5" max="98" value={brandKit.template.logoY} onChange={(e) => updateTemplate("logoY", Number(e.target.value))} />
                         </label>
@@ -1117,11 +1172,11 @@ export default function App() {
                       </div>
                       <div className="control-group">
                         <b>Nom de marque</b>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position X</span>
                           <input type="range" min="0" max="95" value={brandKit.template.nameX} onChange={(e) => updateTemplate("nameX", Number(e.target.value))} />
                         </label>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position Y</span>
                           <input type="range" min="5" max="98" value={brandKit.template.nameY} onChange={(e) => updateTemplate("nameY", Number(e.target.value))} />
                         </label>
@@ -1132,11 +1187,11 @@ export default function App() {
                       </div>
                       <div className="control-group">
                         <b>Contacts</b>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position X</span>
                           <input type="range" min="20" max="100" value={brandKit.template.contactX} onChange={(e) => updateTemplate("contactX", Number(e.target.value))} />
                         </label>
-                        <label>
+                        <label className={manualOnly}>
                           <span>Position Y</span>
                           <input type="range" min="5" max="98" value={brandKit.template.contactY} onChange={(e) => updateTemplate("contactY", Number(e.target.value))} />
                         </label>

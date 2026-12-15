@@ -11,6 +11,12 @@ Ouvrez SocialBrand Studio depuis son adresse HTTPS. Utilisez le bouton **Install
 3. Choisissez le réseau et le format, puis ajustez zoom, cadrage et éléments.
 4. Exportez en PNG ou JPG. Enregistrez comme projet pour reprendre plus tard.
 
+## Modèles et placement automatique
+
+Dans **Produits**, choisissez un modèle créatif : Bandeau, Épuré, Signature, Cadre ou Panneau. Le logo, le nom, le slogan, l’accroche et les contacts se placent seuls et s’adaptent au format. Avec l’emplacement « Automatique », les modèles Épuré et Signature posent la marque dans la zone la plus calme de l’image et ajoutent une ombre ou un fond si le texte manque de contraste. Le modèle « Libre (manuel) » rend les curseurs de position.
+
+L’image importée n’est jamais rognée : glissez-la dans l’aperçu pour la déplacer, dans n’importe quel modèle ou format. Les zones de sécurité gardent la marque hors des zones couvertes par l’interface des réseaux ; cochez « Montrer les zones masquées » pour les voir dans l’aperçu (elles ne sont pas exportées).
+
 ## Plusieurs images
 
 Dans **Traitement par lot**, ajoutez jusqu’à 50 images et 200 Mo, choisissez le Brand Kit puis lancez. L’annulation conserve les réussites. Téléchargez ensuite le ZIP et consultez l’historique.

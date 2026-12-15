@@ -6,6 +6,17 @@ Format inspiré de Keep a Changelog. Le projet suit le versionnage sémantique.
 
 ### Added
 
+- Visuels adaptatifs : cinq modèles créatifs (Bandeau, Épuré, Signature, Cadre, Panneau) en plus du mode Libre, qui garde les positions manuelles des anciens Brand Kits.
+- Placement automatique : la marque et le texte se posent dans la zone la plus calme de l’image ; une ombre ou un fond est ajouté quand le contraste est faible, et une couleur de texte illisible est remplacée.
+- Zones de sécurité par format (story, TikTok, portrait, carré, bannière), avec un affichage optionnel des marges masquées par les réseaux dans l’aperçu.
+- Accroche facultative et slogan sur le visuel ; les textes trop longs sont réduits, renvoyés à la ligne puis tronqués, sans jamais déborder.
+
+### Changed
+
+- L’aperçu est dessiné par le même moteur que l’export : l’image importée reste entière et se déplace librement, quel que soit le modèle ou le format (l’ancien aperçu rognait l’image avant de la déplacer).
+- Nouveaux Brand Kits en « Image entière » par défaut ; quand l’image ne couvre pas la zone photo, le vide est rempli par une copie floue de la même image au lieu d’un aplat.
+- Zoom de l’image étendu de 20 % à 500 % et déplacement jusqu’à quatre fois la taille du visuel.
+
 - Lot 6A — socle cloud multi-clients : tables `clients`, `brands`, `brand_kits`, `client_access`, `workspace_invitations` et `activity_log`, toutes protégées par RLS.
 - Accès par client : propriétaires et administrateurs voient tous les clients, éditeurs et lecteurs seulement ceux qui leur sont affectés.
 - Brand Kits cloud versionnés (contrôle de version optimiste) et bucket privé `brand-assets` pour les logos.

@@ -1,5 +1,5 @@
-import { DEFAULT_BRAND_KIT, TEMPLATE_LIMITS } from "../constants/brandKitDefaults";
-import type { BrandKit, BrandKitNormalizationResult, BrandTemplate, ImageFit } from "../types/brandKit";
+import { BRAND_ANCHORS, DEFAULT_BRAND_KIT, TEMPLATE_LIMITS, TEMPLATE_STYLES } from "../constants/brandKitDefaults";
+import type { BrandAnchor, BrandKit, BrandKitNormalizationResult, BrandTemplate, ImageFit, TemplateStyle } from "../types/brandKit";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -19,9 +19,23 @@ const normalizeTemplate = (raw: unknown, repairs: string[]): BrandTemplate => {
     if (template[key] !== undefined && result !== Number(template[key])) repairs.push(`template.${key}`);
     return result;
   };
-  const fit: ImageFit = template.imageFit === "contain" ? "contain" : "cover";
+  const fit: ImageFit = template.imageFit === "contain" || template.imageFit === "cover" ? template.imageFit : DEFAULT_BRAND_KIT.template.imageFit;
   if (template.imageFit !== undefined && template.imageFit !== "cover" && template.imageFit !== "contain") repairs.push("template.imageFit");
+  const legacyKeys = ["logoX", "logoY", "nameX", "nameY", "contactX", "contactY"] as const;
+  // Un Brand Kit d'avant les modèles garde ses positions manuelles si elles avaient été personnalisées.
+  const customised = legacyKeys.some((key) => template[key] !== undefined && Number(template[key]) !== DEFAULT_BRAND_KIT.template[key]);
+  const knownStyle = typeof template.style === "string" && template.style in TEMPLATE_STYLES;
+  const style: TemplateStyle = knownStyle ? (template.style as TemplateStyle) : customised ? "manuel" : DEFAULT_BRAND_KIT.template.style;
+  if (template.style !== undefined && !knownStyle) repairs.push("template.style");
+  const knownAnchor = typeof template.anchor === "string" && template.anchor in BRAND_ANCHORS;
+  if (template.anchor !== undefined && !knownAnchor) repairs.push("template.anchor");
   return {
+    style,
+    anchor: knownAnchor ? (template.anchor as BrandAnchor) : DEFAULT_BRAND_KIT.template.anchor,
+    showSlogan: typeof template.showSlogan === "boolean" ? template.showSlogan : DEFAULT_BRAND_KIT.template.showSlogan,
+    // Pas de trim ici : la normalisation tourne à chaque frappe et avalerait l'espace entre deux mots.
+    headline: typeof template.headline === "string" ? template.headline.slice(0, TEMPLATE_LIMITS.headline.max) : DEFAULT_BRAND_KIT.template.headline,
+    safeZones: typeof template.safeZones === "boolean" ? template.safeZones : DEFAULT_BRAND_KIT.template.safeZones,
     showLogo: typeof template.showLogo === "boolean" ? template.showLogo : DEFAULT_BRAND_KIT.template.showLogo,
     showContact: typeof template.showContact === "boolean" ? template.showContact : DEFAULT_BRAND_KIT.template.showContact,
     footerHeight: number("footerHeight", TEMPLATE_LIMITS.footerHeight.min, TEMPLATE_LIMITS.footerHeight.max),

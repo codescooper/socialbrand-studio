@@ -111,9 +111,16 @@ export function BatchPage({ brandKits, initialBrandKit, notify, onHistorySaved, 
     const render = async (file: File, currentSettings: BatchSettings, signal: AbortSignal) => {
       const decoded = await decodeBatchImage(file, signal);
       try {
-        return await renderVisualBlob(decoded.image, currentSettings.brandKit, currentSettings.outputType, currentSettings.jpgQuality, () => {
-          logoIgnored = true;
-        });
+        return await renderVisualBlob(
+          decoded.image,
+          currentSettings.brandKit,
+          currentSettings.outputType,
+          currentSettings.jpgQuality,
+          () => {
+            logoIgnored = true;
+          },
+          { formatKey: currentSettings.socialFormatKey },
+        );
       } finally {
         decoded.release();
       }
